@@ -10,6 +10,72 @@ from app.materiales_docs import router as materiales_docs_router
 
 app = FastAPI(title="INVENTARIO ORECOM", version="2.0.0")
 
+
+@app.api_route("/api/bienes/busqueda-global", methods=["GET", "POST"])
+def busqueda_global_bienes(q: str = "", db: Session = Depends(get_db)):
+    from sqlalchemy import or_
+    from app.core import Bien, BaseMatriz
+    termino = (q or "").strip()
+    if len(termino) < 2:
+        return {"resultados": []}
+    patron = f"%{termino}%"
+    resultados = []
+    codigos_inv = set()
+    barras_inv = set()
+
+    for b in db.query(Bien).filter(or_(
+        Bien.codigo.ilike(patron),
+        Bien.codigo_barras.ilike(patron),
+        Bien.nombre.ilike(patron),
+        Bien.serie.ilike(patron),
+        Bien.modelo.ilike(patron),
+        Bien.unidad.ilike(patron),
+        Bien.grupo.ilike(patron),
+    )).limit(50).all():
+        cod = (b.codigo or "").strip().upper()
+        bar = (b.codigo_barras or "").strip()
+        if cod:
+            codigos_inv.add(cod)
+        if bar:
+            barras_inv.add(bar)
+        resultados.append({
+            "en_inventario": True,
+            "codigo": cod,
+            "codigo_barras": bar,
+            "nombre": b.nombre or "",
+            "serie": b.serie or "",
+            "marca": b.unidad or b.modelo or "",
+            "ubicacion": b.grupo or "",
+            "estado": b.estado or "ACTIVO",
+            "ficha": getattr(b, "foto_url", None) or getattr(b, "documento_url", None) or ""
+        })
+
+    for m in db.query(BaseMatriz).filter(or_(
+        BaseMatriz.codigo.ilike(patron),
+        BaseMatriz.codigo_barras.ilike(patron),
+        BaseMatriz.nombre.ilike(patron),
+        BaseMatriz.serie.ilike(patron),
+        BaseMatriz.modelo.ilike(patron),
+    )).limit(50).all():
+        cod = (m.codigo or "").strip().upper()
+        bar = (m.codigo_barras or "").strip()
+        if (cod and cod in codigos_inv) or (bar and bar in barras_inv):
+            continue
+        resultados.append({
+            "en_inventario": False,
+            "codigo": cod,
+            "codigo_barras": bar,
+            "nombre": m.nombre or "",
+            "serie": m.serie or "",
+            "marca": getattr(m, "unidad", "") or m.modelo or "",
+            "ubicacion": getattr(m, "grupo", "") or "BASE MATRIZ",
+            "estado": "NO EN INVENTARIO (BASE MATRIZ)",
+            "ficha": ""
+        })
+
+    return {"resultados": resultados[:60]}
+
+
 app.include_router(bienes_router)
 app.include_router(materiales_docs_router)
 
