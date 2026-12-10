@@ -2114,6 +2114,140 @@ table thead th {
     }
   };
 </script>
+<script id="orecom-vista-previa-real">
+  window.generarVistaPreviaDocumento = function() {
+    const cont = document.getElementById("vistaPreviaDocumento");
+    if (!cont) return;
+
+    const tipo = (document.getElementById("tipoDocumento")?.value || "ORDEN_SALIDA").toUpperCase();
+    const fecha = document.getElementById("fechaDocumento")?.value || new Date().toISOString().slice(0, 10);
+    const items = Array.isArray(window.bienesLista) ? window.bienesLista : [];
+
+    const filasBienes = items.length
+      ? items.map((b, i) => `
+          <tr>
+            <td style="border:1px solid #475569;padding:4px 6px;text-align:center;">${i + 1}</td>
+            <td style="border:1px solid #475569;padding:4px 6px;">${b.codigo || ""}</td>
+            <td style="border:1px solid #475569;padding:4px 6px;">${b.descripcion || ""}</td>
+            <td style="border:1px solid #475569;padding:4px 6px;text-align:center;">${b.codigo ? "Und." : ""}</td>
+            <td style="border:1px solid #475569;padding:4px 6px;">${b.unidad || ""}</td>
+            <td style="border:1px solid #475569;padding:4px 6px;">${b.modelo || ""}</td>
+            <td style="border:1px solid #475569;padding:4px 6px;">${b.serie || ""}</td>
+            <td style="border:1px solid #475569;padding:4px 6px;">${b.estado || ""}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="8" style="border:1px solid #475569;padding:10px;text-align:center;color:#64748b;">Sin bienes agregados</td></tr>`;
+
+    if (tipo === "TRANSFERENCIA") {
+      const corr = document.getElementById("correlativoTransferencia")?.value || "____-2026";
+      const dest = document.getElementById("personaDestinatariaTransferencia")?.value || "";
+      const ofic = document.getElementById("oficinaDestinatariaTransferencia")?.value || "";
+      const ref  = document.getElementById("referenciaTransferencia")?.value || "";
+      const obs  = document.getElementById("observacionesTransferencia")?.value || "";
+
+      cont.innerHTML = `
+        <div style="font-family:Arial,sans-serif;font-size:11px;color:#0f172a;border:1px solid #94a3b8;padding:12px;background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e293b;padding-bottom:6px;margin-bottom:8px;">
+            <div>
+              <div style="font-weight:700;font-size:11px;color:#1e3a8a;">MINISTERIO P?BLICO - ORECOM</div>
+              <div style="font-size:10px;color:#475569;">FORMATO OFICIAL DE TRANSFERENCIA</div>
+            </div>
+            <div style="text-align:right;font-weight:700;font-size:12px;">
+              ACTA DE TRANSFERENCIA<br><span style="color:#b91c1c;">N? ${corr}</span>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:8px;background:#f8fafc;padding:6px;border:1px solid #e2e8f0;">
+            <div><strong>Destinatario:</strong> ${dest}</div>
+            <div><strong>Fecha:</strong> ${fecha}</div>
+            <div><strong>Oficina Destino:</strong> ${ofic}</div>
+            <div><strong>Referencia:</strong> ${ref}</div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:8px;">
+            <thead>
+              <tr style="background:#e2e8f0;">
+                <th style="border:1px solid #475569;padding:4px;">?tem</th>
+                <th style="border:1px solid #475569;padding:4px;">C?digo</th>
+                <th style="border:1px solid #475569;padding:4px;">Descripci?n</th>
+                <th style="border:1px solid #475569;padding:4px;">U.M.</th>
+                <th style="border:1px solid #475569;padding:4px;">Marca</th>
+                <th style="border:1px solid #475569;padding:4px;">Modelo</th>
+                <th style="border:1px solid #475569;padding:4px;">Serie</th>
+                <th style="border:1px solid #475569;padding:4px;">Estado</th>
+              </tr>
+            </thead>
+            <tbody>${filasBienes}</tbody>
+          </table>
+          <div style="font-size:10px;margin-bottom:18px;"><strong>Observaciones:</strong> ${obs}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;text-align:center;font-size:10px;padding-top:14px;">
+            <div style="border-top:1px solid #334155;padding-top:3px;">ENTREGADO POR (ORECOM)</div>
+            <div style="border-top:1px solid #334155;padding-top:3px;">RECIBIDO POR (${dest || "DESTINATARIO"})</div>
+          </div>
+        </div>
+      `;
+    } else {
+      const resp = document.getElementById("responsableEntrega")?.value || "";
+      const dni  = document.getElementById("responsableRecibe")?.value || "";
+      const area = document.getElementById("areaDestino")?.value || "";
+      const mot  = document.getElementById("motivoDocumento")?.value || "";
+      const obs  = document.getElementById("observacionesDocumento")?.value || "";
+
+      cont.innerHTML = `
+        <div style="font-family:Arial,sans-serif;font-size:11px;color:#0f172a;border:1px solid #94a3b8;padding:12px;background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e293b;padding-bottom:6px;margin-bottom:8px;">
+            <div>
+              <div style="font-weight:700;font-size:11px;color:#1e3a8a;">MINISTERIO P?BLICO - ORECOM</div>
+              <div style="font-size:10px;color:#475569;">FORMATO OFICIAL DE ORDEN DE SALIDA</div>
+            </div>
+            <div style="text-align:right;font-weight:700;font-size:12px;">
+              ORDEN DE SALIDA<br><span style="color:#1d4ed8;">Fecha: ${fecha}</span>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:8px;background:#f8fafc;padding:6px;border:1px solid #e2e8f0;">
+            <div><strong>Responsable:</strong> ${resp}</div>
+            <div><strong>DNI:</strong> ${dni}</div>
+            <div><strong>Dependencia Destino:</strong> ${area}</div>
+            <div><strong>Motivo:</strong> ${mot}</div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:8px;">
+            <thead>
+              <tr style="background:#e2e8f0;">
+                <th style="border:1px solid #475569;padding:4px;">?tem</th>
+                <th style="border:1px solid #475569;padding:4px;">C?digo</th>
+                <th style="border:1px solid #475569;padding:4px;">Descripci?n</th>
+                <th style="border:1px solid #475569;padding:4px;">U.M.</th>
+                <th style="border:1px solid #475569;padding:4px;">Marca</th>
+                <th style="border:1px solid #475569;padding:4px;">Modelo</th>
+                <th style="border:1px solid #475569;padding:4px;">Serie</th>
+                <th style="border:1px solid #475569;padding:4px;">Estado</th>
+              </tr>
+            </thead>
+            <tbody>${filasBienes}</tbody>
+          </table>
+          <div style="font-size:10px;margin-bottom:18px;"><strong>Observaciones:</strong> ${obs}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;text-align:center;font-size:10px;padding-top:14px;">
+            <div style="border-top:1px solid #334155;padding-top:3px;">RESPONSABLE DEL TRASLADO<br>DNI: ${dni || "________"}</div>
+            <div style="border-top:1px solid #334155;padding-top:3px;">CONFORMIDAD / RECEPCI?N<br>${area || "DEPENDENCIA"}</div>
+          </div>
+        </div>
+      `;
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
+      ["tipoDocumento","fechaDocumento","responsableEntrega","responsableRecibe","areaDestino","motivoDocumento","observacionesDocumento",
+       "correlativoTransferencia","personaDestinatariaTransferencia","oficinaDestinatariaTransferencia","referenciaTransferencia","observacionesTransferencia"]
+        .forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.addEventListener("input", generarVistaPreviaDocumento);
+            el.addEventListener("change", generarVistaPreviaDocumento);
+          }
+        });
+    }, 300);
+  });
+</script>
 </body>
 </html>
 
