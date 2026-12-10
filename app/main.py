@@ -165,3 +165,6 @@ def resumen_dashboard(db: Session = Depends(get_db), user: Usuario = Depends(obt
         "usuario": user.email,
         "rol": user.rol
     }
+
+from app.documentos_excel import router as documentos_excel_router
+app.include_router(documentos_excel_router)

@@ -2033,6 +2033,87 @@ table thead th {
     setTimeout(cargarPersonalYDni, 450);
   });
 </script>
+<script id="orecom-doc-oficial">
+  window.generarDocumentoOficial = async function() {
+    if (!Array.isArray(bienesLista) || bienesLista.length === 0) {
+      alert("Agregue al menos un bien a la lista.");
+      return;
+    }
+
+    const tipo = document.getElementById("tipoDocumento").value;
+    const estadoLbl = document.getElementById("estadoGeneracionDoc");
+    const btnWord = document.getElementById("btnDescargarWord");
+    const btnPdf = document.getElementById("btnDescargarPdf");
+    estadoLbl.textContent = "? Generando plantilla oficial...";
+
+    try {
+      let res;
+      if (tipo === "ORDEN_SALIDA") {
+        const entrega = document.getElementById("responsableEntrega").value.trim();
+        const dni = document.getElementById("responsableRecibe").value.trim();
+        const area = document.getElementById("areaDestino").value.trim();
+        const motivo = document.getElementById("motivoDocumento").value.trim();
+        if (!entrega || !dni || !area || !motivo) {
+          estadoLbl.textContent = "Complete los campos obligatorios (*)";
+          return;
+        }
+        res = await apiFetch("/api/documentos/orden-salida", {
+          method: "POST",
+          body: JSON.stringify({
+            fecha: document.getElementById("fechaDocumento").value,
+            bienes: bienesLista,
+            entrega,
+            recibe: dni,
+            dni,
+            area,
+            motivo,
+            observaciones: document.getElementById("observacionesDocumento").value.trim()
+          })
+        });
+      } else {
+        const correlativo = document.getElementById("correlativoTransferencia").value.trim();
+        const destinatario = document.getElementById("personaDestinatariaTransferencia").value.trim();
+        const oficina = document.getElementById("oficinaDestinatariaTransferencia").value.trim();
+        if (!correlativo || !destinatario || !oficina) {
+          estadoLbl.textContent = "Complete los campos obligatorios (*)";
+          return;
+        }
+        res = await apiFetch("/api/documentos/transferencia", {
+          method: "POST",
+          body: JSON.stringify({
+            correlativo,
+            dia: document.getElementById("diaTransferencia")?.value || "",
+            mes: document.getElementById("mesTransferencia")?.value || "",
+            destinatario,
+            oficina,
+            referencia: document.getElementById("referenciaTransferencia").value.trim(),
+            observaciones: document.getElementById("observacionesTransferencia").value.trim(),
+            bienes: bienesLista
+          })
+        });
+      }
+
+      if (!res || !res.ok) {
+        estadoLbl.textContent = "? " + ((res && res.mensaje) || "No se pudo generar");
+        return;
+      }
+
+      estadoLbl.textContent = `? Generado (${res.numero})`;
+      if (btnWord) {
+        btnWord.style.display = "inline-flex";
+        btnWord.textContent = "?? Excel (.xlsx)";
+        btnWord.onclick = () => window.open(res.wordUrl, "_blank");
+      }
+      if (btnPdf) {
+        btnPdf.style.display = "inline-flex";
+        btnPdf.textContent = res.tienePdf ? "?? PDF" : "?? Descargar";
+        btnPdf.onclick = () => window.open(res.pdfUrl, "_blank");
+      }
+    } catch (err) {
+      estadoLbl.textContent = "? Error: " + err.message;
+    }
+  };
+</script>
 </body>
 </html>
 
