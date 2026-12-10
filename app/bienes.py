@@ -472,3 +472,90 @@ def registrar_movimiento_bien(data: MovimientoBienCreate, db: Session = Depends(
     db.refresh(mov)
     registrar_auditoria(db, user.email, "MOV_BIENES", tipo, bien.codigo, data.observaciones or "")
     return {"ok": True, "mensaje": f"✅ Movimiento {tipo} registrado para {bien.codigo}", "estado_bien": bien.estado}
+
+
+
+@router.get("/api/bienes/busqueda-global")
+def busqueda_global_bienes(q: str = "", db: Session = Depends(get_db)):
+    termino = (q or "").strip()
+    if len(termino) < 2:
+        return {"resultados": []}
+
+    patron = f"%{termino}%"
+    resultados = []
+    codigos_en_inventario = set()
+    barras_en_inventario = set()
+
+    # 1. Buscar en Inventario (tabla Bienes / Producto)
+    bienes_inv = (
+        db.query(Bien)
+        .filter(
+            or_(
+                Bien.codigo.ilike(patron),
+                Bien.codigo_barras.ilike(patron),
+                Bien.nombre.ilike(patron),
+                Bien.serie.ilike(patron),
+                Bien.modelo.ilike(patron),
+            )
+        )
+        .limit(50)
+        .all()
+    )
+
+    for b in bienes_inv:
+        cod = (b.codigo or "").strip().upper()
+        bar = (b.codigo_barras or "").strip()
+        if cod:
+            codigos_en_inventario.add(cod)
+        if bar:
+            barras_en_inventario.add(bar)
+        resultados.append({
+            "en_inventario": True,
+            "origen": "INVENTARIO",
+            "estado": b.estado or "ACTIVO",
+            "codigo": cod,
+            "codigo_barras": bar,
+            "nombre": b.nombre or "",
+            "serie": b.serie or "",
+            "modelo": b.modelo or "",
+            "unidad": b.unidad or "",
+            "grupo": b.grupo or "",
+            "usuario": b.usuario or "",
+        })
+
+    # 2. Buscar en BaseMatriz
+    base_items = (
+        db.query(BaseMatriz)
+        .filter(
+            or_(
+                BaseMatriz.codigo.ilike(patron),
+                BaseMatriz.codigo_barras.ilike(patron),
+                BaseMatriz.nombre.ilike(patron),
+                BaseMatriz.serie.ilike(patron),
+                BaseMatriz.modelo.ilike(patron),
+            )
+        )
+        .limit(50)
+        .all()
+    )
+
+    for m in base_items:
+        cod = (m.codigo or "").strip().upper()
+        bar = (m.codigo_barras or "").strip()
+        if (cod and cod in codigos_en_inventario) or (bar and bar in barras_en_inventario):
+            continue
+        resultados.append({
+            "en_inventario": False,
+            "origen": "BASE_MATRIZ",
+            "estado": "NO REGISTRADO EN INVENTARIO",
+            "codigo": cod,
+            "codigo_barras": bar,
+            "nombre": m.nombre or "",
+            "serie": m.serie or "",
+            "modelo": m.modelo or "",
+            "unidad": getattr(m, "unidad", "") or "",
+            "grupo": getattr(m, "grupo", "") or "",
+            "usuario": "",
+        })
+
+    return {"resultados": resultados[:60]}
