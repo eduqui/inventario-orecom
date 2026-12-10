@@ -1661,6 +1661,165 @@ table thead th {
     }
   }
 </script>
+<script id="orecom-escaner-buscador">
+  let _scanStream = null;
+  let _scanRaf = null;
+  let _zxingLoaded = false;
+
+  function cargarZXingSiHaceFalta() {
+    return new Promise((resolve) => {
+      if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+        _zxingLoaded = true;
+        return resolve(true);
+      }
+      if (_zxingLoaded) return resolve(false);
+      const s = document.createElement("script");
+      s.src = "https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js";
+      s.onload = () => { _zxingLoaded = true; resolve(true); };
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+  }
+
+  function detenerEscanerBuscador() {
+    if (_scanRaf) {
+      cancelAnimationFrame(_scanRaf);
+      _scanRaf = null;
+    }
+    if (_scanStream) {
+      _scanStream.getTracks().forEach(t => t.stop());
+      _scanStream = null;
+    }
+    const modal = document.getElementById("modalEscanerBuscador");
+    if (modal) modal.remove();
+  }
+
+  async function abrirEscanerBuscador() {
+    const input = document.getElementById("buscarTexto");
+    if (!input) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert("Tu navegador o conexi?n no permite acceder a la c?mara. Usa HTTPS o escribe el c?digo.");
+      return;
+    }
+
+    detenerEscanerBuscador();
+
+    const modal = document.createElement("div");
+    modal.id = "modalEscanerBuscador";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:12px;max-width:440px;width:100%;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong>?? Escanear c?digo de barras</strong>
+          <button type="button" id="btnCerrarEscanerBusc" style="border:none;background:#e2e8f0;color:#0f172a;border-radius:6px;padding:4px 10px;cursor:pointer;">? Cerrar</button>
+        </div>
+        <video id="videoEscanerBusc" autoplay playsinline muted style="width:100%;max-height:290px;background:#000;border-radius:8px;object-fit:cover;"></video>
+        <div id="estadoEscanerBusc" style="margin-top:8px;font-size:13px;color:#475569;text-align:center;">Enfocando c?digo de barras...</div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    document.getElementById("btnCerrarEscanerBusc").onclick = detenerEscanerBuscador;
+
+    const video = document.getElementById("videoEscanerBusc");
+    const estado = document.getElementById("estadoEscanerBusc");
+
+    try {
+      _scanStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+      video.srcObject = _scanStream;
+      await video.play();
+    } catch (err) {
+      estado.innerHTML = `<span style="color:#b91c1c;">No se pudo abrir la c?mara: ${err.message}</span>`;
+      return;
+    }
+
+    const procesarCodigoLeido = (rawVal) => {
+      const limpio = String(rawVal || "").trim();
+      if (!limpio) return;
+      input.value = limpio;
+      input.dispatchEvent(new Event("input"));
+      detenerEscanerBuscador();
+      if (typeof buscarProducto === "function") {
+        buscarProducto(false);
+      }
+    };
+
+    if ("BarcodeDetector" in window) {
+      try {
+        const detector = new BarcodeDetector({
+          formats: ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar", "qr_code", "data_matrix"]
+        });
+        const tick = async () => {
+          if (!_scanStream) return;
+          try {
+            if (video.readyState >= 2) {
+              const codigos = await detector.detect(video);
+              if (codigos && codigos.length > 0 && codigos[0].rawValue) {
+                return procesarCodigoLeido(codigos[0].rawValue);
+              }
+            }
+          } catch (_) {}
+          _scanRaf = requestAnimationFrame(tick);
+        };
+        _scanRaf = requestAnimationFrame(tick);
+        return;
+      } catch (_) {}
+    }
+
+    const ok = await cargarZXingSiHaceFalta();
+    if (ok && window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+      try {
+        const reader = new window.ZXing.BrowserMultiFormatReader();
+        reader.decodeFromVideoElementContinuously(video, (result) => {
+          if (result && result.getText()) {
+            reader.reset();
+            procesarCodigoLeido(result.getText());
+          }
+        });
+      } catch (err) {
+        estado.innerHTML = `<span style="color:#b91c1c;">Error al iniciar lector: ${err.message}</span>`;
+      }
+    } else {
+      estado.textContent = "Lector no soportado en este equipo; escribe o usa pistola lectora.";
+    }
+  }
+
+  function montarBotonEscanerBuscador() {
+    const input = document.getElementById("buscarTexto");
+    if (!input || document.getElementById("btnEscanearBuscador")) return;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "btnEscanearBuscador";
+    btn.className = "btn btn-secondary";
+    btn.textContent = "?? Escanear";
+    btn.style.marginLeft = "6px";
+    btn.onclick = abrirEscanerBuscador;
+
+    const acciones = input.closest(".form-centrado")?.querySelector(".actions");
+    if (acciones) {
+      acciones.appendChild(btn);
+    } else {
+      input.insertAdjacentElement("afterend", btn);
+    }
+
+    // Si llega un escaneo con pistola lectora + Enter, buscar de inmediato
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (typeof buscarProducto === "function") buscarProducto(false);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(montarBotonEscanerBuscador, 250));
+  } else {
+    setTimeout(montarBotonEscanerBuscador, 250);
+  }
+</script>
 </body>
 </html>
 
