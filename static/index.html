@@ -1,0 +1,1538 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>INVENTARIO ORECOM</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #F4F6F9; height: 100vh; overflow: hidden; color: #1E293B; }
+    #toastContainer { position: fixed; top: 20px; right: 20px; z-index: 100000; display: flex; flex-direction: column; gap: 10px; max-width: 380px; }
+    .toast { background: #FFFFFF; border-left: 4px solid #334155; border-radius: 6px; padding: 12px 16px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12); font-size: 0.88rem; font-weight: 500; color: #1E293B; }
+    .toast.success { border-left-color: #15803D; }
+    .toast.error { border-left-color: #B91C1C; }
+    .toast.warning { border-left-color: #B45309; }
+    .toast.info { border-left-color: #1D4ED8; }
+    .app-container { display: flex; height: 100vh; }
+    .sidebar { width: 248px; background: #0F172A; color: #E2E8F0; flex-shrink: 0; overflow-y: auto; display: flex; flex-direction: column; border-right: 1px solid #1E293B; }
+    .sidebar-header { padding: 18px 20px; background: #090E1A; border-bottom: 1px solid #1E293B; }
+    .sidebar-header h1 { font-size: 1.02rem; font-weight: 700; text-align: center; letter-spacing: 0.8px; color: #F8FAFC; }
+    .nav-menu { list-style: none; padding: 12px 0; flex: 1; }
+    .nav-item { margin: 2px 10px; }
+    .nav-link { display: flex; align-items: center; padding: 10px 12px; color: #94A3B8; text-decoration: none; border-radius: 6px; cursor: pointer; font-size: 0.88rem; font-weight: 500; transition: background 0.15s, color 0.15s; }
+    .nav-link:hover { background: #1E293B; color: #F8FAFC; }
+    .nav-link.active { background: #1E3A5F; color: #FFFFFF; font-weight: 600; border-left: 3px solid #60A5FA; }
+    .nav-icon { margin-right: 10px; width: 18px; text-align: center; opacity: 0.9; }
+    .sidebar-footer { padding: 14px; background: #090E1A; border-top: 1px solid #1E293B; display: flex; flex-direction: column; gap: 8px; }
+    .main-content { flex: 1; overflow-y: auto; background: #F4F6F9; }
+    .content-header { background: #FFFFFF; padding: 16px 28px; border-bottom: 1px solid #DCE3EC; display: flex; justify-content: space-between; align-items: center; }
+    .content-header h2 { color: #0F172A; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.2px; }
+    .content-body { padding: 24px 28px; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .card { background: #FFFFFF; border-radius: 8px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); margin-bottom: 20px; border: 1px solid #DCE3EC; overflow: hidden; }
+    .card-centrada { max-width: 860px; margin-left: auto; margin-right: auto; }
+    .form-centrado-wrap { display: flex; justify-content: center; }
+    .form-centrado { width: 100%; max-width: 720px; }
+    .card-header { padding: 14px 20px; background: #F8FAFC; border-bottom: 1px solid #DCE3EC; font-weight: 600; color: #1E293B; font-size: 0.95rem; }
+    .card-body { padding: 22px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 14px; }
+    .form-group { display: flex; flex-direction: column; margin-bottom: 12px; }
+    .form-group label { margin-bottom: 5px; font-weight: 600; color: #334155; font-size: 0.84rem; }
+    input, select, textarea { padding: 9px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 0.88rem; background: #FFFFFF; color: #0F172A; font-family: inherit; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #1E3A5F; box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12); }
+    .btn { padding: 9px 16px; border: 1px solid transparent; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; transition: background 0.15s, opacity 0.15s; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: #1E3A5F; color: #FFFFFF; }
+    .btn-primary:hover:not(:disabled) { background: #162C47; }
+    .btn-success { background: #15803D; color: #FFFFFF; }
+    .btn-success:hover:not(:disabled) { background: #166534; }
+    .btn-danger { background: #B91C1C; color: #FFFFFF; }
+    .btn-danger:hover:not(:disabled) { background: #991B1B; }
+    .btn-warning { background: #B45309; color: #FFFFFF; }
+    .btn-warning:hover:not(:disabled) { background: #92400E; }
+    .btn-secondary { background: #475569; color: #FFFFFF; }
+    .btn-secondary:hover:not(:disabled) { background: #334155; }
+    .btn-info { background: #0F4C81; color: #FFFFFF; }
+    .btn-info:hover:not(:disabled) { background: #0C3B64; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; align-items: center; }
+    .actions-centradas { justify-content: center; }
+    .table-container { overflow-x: auto; border-radius: 6px; border: 1px solid #DCE3EC; }
+    .table-container-scroll { max-height: 520px; overflow-y: auto; overflow-x: auto; border: 1px solid #DCE3EC; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; background: #FFFFFF; }
+    th, td { padding: 10px 13px; text-align: left; border-bottom: 1px solid #E2E8F0; font-size: 0.85rem; }
+    th { background: #F1F5F9; font-weight: 600; color: #1E293B; position: sticky; top: 0; z-index: 5; text-transform: uppercase; font-size: 0.76rem; letter-spacing: 0.4px; }
+    tr:hover td { background: #F8FAFC; }
+    .badge { padding: 3px 9px; border-radius: 4px; font-size: 0.73rem; font-weight: 700; display: inline-block; letter-spacing: 0.3px; }
+    .badge-success { background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; }
+    .badge-warning { background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; }
+    .badge-danger { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; }
+    .badge-info { background: #E0F2FE; color: #075985; border: 1px solid #BAE6FD; }
+    .message { padding: 11px 15px; border-radius: 6px; margin: 10px 0; font-weight: 500; font-size: 0.86rem; border: 1px solid transparent; }
+    .message.success { background: #F0FDF4; color: #166534; border-color: #BBF7D0; }
+    .message.error { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
+    .message.warning { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+    .message.info { background: #F8FAFC; color: #1E293B; border-color: #CBD5E1; }
+    .loading { display: none; text-align: center; padding: 18px; color: #475569; font-size: 0.88rem; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .stat-card { background: #FFFFFF; padding: 18px 20px; border-radius: 8px; text-align: left; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); border: 1px solid #DCE3EC; border-left: 4px solid #1E3A5F; }
+    .stat-value { font-size: 1.75rem; font-weight: 700; color: #0F172A; margin-bottom: 3px; }
+    .stat-label { color: #64748B; font-size: 0.82rem; font-weight: 500; }
+    .documentos-layout, .importacion-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    .section-divider { margin-bottom: 18px; }
+    .section-divider h3 { color: #1E293B; font-size: 0.95rem; padding-bottom: 7px; border-bottom: 1px solid #E2E8F0; margin-bottom: 12px; }
+    .titulo-plantilla { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .bien-info { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px; padding: 12px; color: #1E293B; font-size: 0.85rem; }
+    #vistaPreviaDocumento { width: 100%; min-height: 420px; max-height: 70vh; overflow-y: auto; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; padding: 28px; font-family: 'Times New Roman', serif; font-size: 13px; color: #111827; }
+    .download-bar { background: #F8FAFC !important; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 20px !important; }
+    .download-info { color: #1E293B; font-weight: 600; font-size: 0.88rem; }
+    input[type="file"] { width: 100%; padding: 9px; border: 1px dashed #94A3B8; border-radius: 6px; background: #F8FAFC; color: #334155; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 9999; align-items: center; justify-content: center; padding: 16px; }
+    .modal-overlay.active { display: flex; }
+    .modal-box { background: #FFFFFF; border-radius: 8px; padding: 24px; max-width: 580px; width: 100%; max-height: 90vh; overflow-y: auto; border: 1px solid #DCE3EC; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2); }
+    .modal-box.modal-lg { max-width: 900px; }
+    .modal-box h2 { margin-bottom: 16px; color: #0F172A; font-size: 1.15rem; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0; }
+    #menuToggle { display: none; position: fixed; top: 12px; left: 12px; z-index: 1002; background: #0F172A; color: #FFFFFF; border: 1px solid #334155; border-radius: 6px; padding: 7px 12px; font-size: 18px; cursor: pointer; }
+    #menuOverlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 998; }
+    #menuOverlay.show { display: block; }
+    @media (max-width: 900px) { .documentos-layout, .importacion-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 768px) {
+      #menuToggle { display: block; }
+      .sidebar { position: fixed; top: 0; left: -250px; height: 100vh; z-index: 999; transition: left 0.25s ease; }
+      .sidebar.open { left: 0; }
+      .content-header { padding: 14px 16px 14px 58px; }
+      .content-body { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toastContainer"></div>
+  <div id="menuOverlay" onclick="cerrarMenu()"></div>
+  <button id="menuToggle" onclick="toggleMenu()">☰</button>
+
+  <!-- LOGIN -->
+  <div id="loginScreen" style="position:fixed;inset:0;background:#F1F5F9;display:flex;justify-content:center;align-items:center;z-index:9999;">
+    <form onsubmit="doLogin(event)" style="background:white;padding:32px;border-radius:12px;width:380px;max-width:92%;box-shadow:0 6px 24px rgba(0,0,0,0.14);">
+      <h2 style="margin-bottom:8px;color:#0F172A;text-align:center;">INVENTARIO ORECOM</h2>
+      <p style="color:#6c757d;font-size:0.88rem;text-align:center;margin-bottom:18px;">Clave inicial de prueba: <strong>123456</strong></p>
+      <div class="form-group">
+        <label for="loginCorreo">Correo institucional</label>
+        <input id="loginCorreo" type="text" value="equintana@mpfn.gob.pe" required>
+      </div>
+      <div class="form-group">
+        <label for="loginClave">Contraseña</label>
+        <input id="loginClave" type="password" value="123456" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;">Ingresar al sistema</button>
+      <div id="loginMensaje" style="margin-top:12px;color:#dc3545;font-size:0.88rem;text-align:center;"></div>
+    </form>
+  </div>
+
+  <!-- APP PRINCIPAL -->
+  <div class="app-container" id="mainApp" style="display:none;">
+    <nav class="sidebar">
+      <div class="sidebar-header"><h1>INVENTARIO ORECOM</h1></div>
+      <ul class="nav-menu">
+        <li class="nav-item"><a class="nav-link active" onclick="showTab('dashboard', this)"><span class="nav-icon">📊</span>Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('productos', this)"><span class="nav-icon">📦</span>Nuevo bien</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('movimientos', this)"><span class="nav-icon">📋</span>Movimientos</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('inventario', this)"><span class="nav-icon">📊</span>Inventario</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('reportes', this)"><span class="nav-icon">📈</span>Reportes</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('buscar', this)"><span class="nav-icon">🔍</span>Buscar</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('documentos', this)"><span class="nav-icon">📄</span>Creación de Documentos</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('materiales', this)"><span class="nav-icon">🧱</span>Materiales</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('importacion', this)"><span class="nav-icon">📥</span>Importación Masiva</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="showTab('configuracion', this)"><span class="nav-icon">⚙️</span>Configuración</a></li>
+      </ul>
+      <div class="sidebar-footer">
+        <div id="infoUsuarioSidebar" style="font-size:0.78rem;color:rgba(255,255,255,0.85);text-align:center;word-break:break-all;"></div>
+        <button type="button" class="btn btn-danger btn-sm" style="width:100%;" onclick="cerrarSesion()">🚪 Cerrar Sesión</button>
+      </div>
+    </nav>
+
+    <div class="main-content">
+      <!-- DASHBOARD -->
+      <div id="dashboard" class="tab-content active">
+        <div class="content-header"><h2>Dashboard General</h2></div>
+        <div class="content-body">
+          <div class="stats-grid" id="statsGrid"></div>
+          <div class="card">
+            <div class="card-header">Historial de Bajas</div>
+            <div class="card-body">
+              <div class="actions">
+                <button type="button" class="btn btn-primary" onclick="loadDashboard()">Actualizar Dashboard</button>
+                <button type="button" class="btn btn-warning" onclick="showStockAlerts()">Ver bajas realizadas</button>
+              </div>
+              <div id="alertsContainer"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NUEVO BIEN -->
+      <div id="productos" class="tab-content">
+        <div class="content-header"><h2>Gestión de Bienes</h2></div>
+        <div class="content-body">
+          <div class="card card-centrada">
+            <div class="card-header">Registrar o Modificar Bien</div>
+            <div class="card-body">
+              <div class="form-centrado-wrap">
+                <form id="formProducto" class="form-centrado" onsubmit="registrarProducto(event)">
+                  <div class="form-group">
+                    <label for="codigoBarrasProd">Código de Barras / C.P. (vinculado, opcional, máx. 7 dígitos)</label>
+                    <input id="codigoBarrasProd" type="text" maxlength="7" inputmode="numeric" pattern="\d{1,7}" placeholder="Ej: 0207345" oninput="formatearCodigoBarras(this); autocompletarDesdeBarras()">
+                  </div>
+                  <div class="form-group">
+                    <label for="codigoProd">Código Patrimonial *</label>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                      <input id="codigoProd" type="text" placeholder="Código patrimonial (letras y/o números)" required style="flex:1;min-width:180px;text-transform:uppercase;" oninput="formatearCodigoPatrimonial(this)">
+                      <button type="button" class="btn btn-info" onclick="abrirFotoCodigo('codigoProd')" title="Tomar foto y leer código">🖼️ Foto</button>
+                    </div>
+                    <input type="file" id="inputFotoCodigo" accept="image/*" capture="environment" style="display:none;" onchange="procesarFotoCodigo(event)">
+                    <div id="qrReader" style="display:none;width:100%;max-width:340px;"></div>
+                  </div>
+                  <div class="form-group">
+                    <label for="nombreProd">Descripción *</label>
+                    <input id="nombreProd" type="text" placeholder="Descripción del bien" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="serieProd">Serie *</label>
+                    <input id="serieProd" type="text" placeholder="Serie del bien" required>
+                  </div>
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label for="unidadProd">Marca / Unidad</label>
+                      <select id="unidadProd" required></select>
+                    </div>
+                    <div class="form-group">
+                      <label for="grupoProd">Ubicación</label>
+                      <select id="grupoProd" required></select>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="modeloProd">Modelo</label>
+                    <input id="modeloProd" type="text" placeholder="Modelo del bien">
+                  </div>
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label for="fotoProducto">📷 Fotografía</label>
+                      <input type="file" id="fotoProducto" accept="image/*" capture="environment">
+                    </div>
+                    <div class="form-group">
+                      <label for="documentoAdjunto">📄 Documento adjunto</label>
+                      <input type="file" id="documentoAdjunto" accept=".pdf,.doc,.docx">
+                    </div>
+                  </div>
+                  <div class="actions actions-centradas">
+                    <button type="submit" class="btn btn-success" id="btnRegistrar">Registrar Bien</button>
+                    <button type="button" class="btn btn-warning" id="btnModificar" style="display:none;" onclick="modificarProducto()">✏️ Modificar</button>
+                    <button type="button" class="btn btn-secondary" onclick="limpiarFormProducto()">Limpiar</button>
+                  </div>
+                </form>
+              </div>
+              <div id="msgProd" style="max-width:720px;margin:12px auto 0;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MOVIMIENTOS -->
+      <div id="movimientos" class="tab-content">
+        <div class="content-header"><h2>Registro de Movimientos</h2></div>
+        <div class="content-body">
+          <div class="card card-centrada">
+            <div class="card-header">Nuevo Movimiento de Bien</div>
+            <div class="card-body">
+              <div class="form-centrado-wrap">
+                <form id="formMovimientoBien" class="form-centrado" onsubmit="registrarMovimiento(event)">
+                  <div class="form-group">
+                    <label for="codigoMov">Código Patrimonial *</label>
+                    <input id="codigoMov" type="text" placeholder="Ingrese el código del bien" required>
+                  </div>
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label for="fechaMov">Fecha *</label>
+                      <input id="fechaMov" type="date" required>
+                    </div>
+                    <div class="form-group">
+                      <label for="tipoMov">Tipo Movimiento *</label>
+                      <select id="tipoMov" required>
+                        <option value="INGRESO">Ingreso</option>
+                        <option value="SALIDA">Salida</option>
+                        <option value="TRANSFERENCIA">Transferencia</option>
+                        <option value="BAJA">Baja</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="obsMov">Observaciones</label>
+                    <textarea id="obsMov" rows="3" placeholder="Observaciones opcionales"></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="documentoMov">📎 Documento de sustento</label>
+                    <input type="file" id="documentoMov" accept=".rar,.zip,.pdf,.doc,.docx,.jpg,.png">
+                  </div>
+                  <div class="actions actions-centradas">
+                    <button type="submit" class="btn btn-success" id="btnGuardarMovBien">Guardar Movimiento</button>
+                    <button type="button" class="btn btn-secondary" onclick="limpiarFormMovimiento()">Limpiar</button>
+                  </div>
+                </form>
+              </div>
+              <div id="msgMov" style="max-width:720px;margin:12px auto 0;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INVENTARIO -->
+      <div id="inventario" class="tab-content">
+        <div class="content-header"><h2>Control de Inventario</h2></div>
+        <div class="content-body">
+          <div class="card">
+            <div class="card-header">Bienes en Inventario</div>
+            <div class="card-body">
+              <div class="actions">
+                <button type="button" class="btn btn-primary" onclick="mostrarStock()">Actualizar Stock</button>
+                <button type="button" class="btn btn-success" onclick="exportarStockCSVLocal()">Exportar CSV</button>
+                <button type="button" class="btn btn-warning" onclick="mostrarAlertasInventario()">Solo Bajas / Inactivos</button>
+              </div>
+              <div id="loading" class="loading">Cargando inventario...</div>
+              <div class="table-container-scroll"><div id="stockTable"></div></div>
+            </div>
+          </div>
+
+          <div class="card" id="cardResumenInventario" style="display:none;">
+            <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <span>📊 Resumen Agrupado (Tipo, Marca, Modelo y Cantidades)</span>
+              <span id="badgeFiltroActivo" class="badge badge-info" style="display:none;"></span>
+            </div>
+            <div class="card-body">
+              <div class="form-grid" style="margin-bottom:12px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="modoAgrupacionInv">Agrupar por</label>
+                  <select id="modoAgrupacionInv" onchange="renderizarResumenInventario()">
+                    <option value="COMPLETO">Tipo (Descripción) + Marca + Modelo + Ubicación</option>
+                    <option value="MARCA_MODELO">Marca + Modelo</option>
+                    <option value="GRUPO">Ubicación</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="filtroResumenInv">Filtrar resumen</label>
+                  <input type="text" id="filtroResumenInv" placeholder="Ej: SWITCH, HUAWEI, LAPTOP..." oninput="renderizarResumenInventario()">
+                </div>
+              </div>
+              <div class="actions" style="margin-top:8px;">
+                <button type="button" id="btnQuitarFiltroInv" class="btn btn-secondary btn-sm" style="display:none;" onclick="limpiarFiltroTablaInventario()">✖ Quitar filtro de tabla</button>
+                <button type="button" class="btn btn-success btn-sm" onclick="exportarResumenInventarioCSV()">📥 Exportar Resumen CSV</button>
+                <span id="totalResumenInvTexto" style="font-size:0.85rem;color:#0F172A;font-weight:600;"></span>
+              </div>
+              <div class="table-container-scroll" style="max-height:360px;"><div id="resumenInventarioTable"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPORTES -->
+      <div id="reportes" class="tab-content">
+        <div class="content-header"><h2>Reportes y Análisis</h2></div>
+        <div class="content-body">
+          <div class="card">
+            <div class="card-header">Historial de Movimientos</div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group"><label for="fechaDesde">Fecha Desde</label><input id="fechaDesde" type="date" required></div>
+                <div class="form-group"><label for="fechaHasta">Fecha Hasta</label><input id="fechaHasta" type="date" required></div>
+                <div class="form-group">
+                  <label for="filtroTipoReporte">Filtrar por Tipo</label>
+                  <select id="filtroTipoReporte">
+                    <option value="">Todos los movimientos</option>
+                    <option value="INGRESO">Solo Ingresos</option>
+                    <option value="SALIDA">Solo Salidas</option>
+                    <option value="TRANSFERENCIA">Solo Transferencias</option>
+                    <option value="BAJA">Solo Bajas</option>
+                  </select>
+                </div>
+                <div class="form-group"><label for="filtroCodigo">Filtrar por Código</label><input type="text" id="filtroCodigo" placeholder="Ingrese código" onkeyup="filtrarMovimientosPorCodigo()"></div>
+              </div>
+              <div class="actions">
+                <button type="button" class="btn btn-primary" onclick="mostrarHistorial()">Generar Reporte</button>
+                <button type="button" class="btn btn-success" onclick="exportarReporte()">Exportar CSV</button>
+              </div>
+              <div class="table-container"><div id="historialTable"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUSCAR -->
+      <div id="buscar" class="tab-content">
+        <div class="content-header"><h2>Búsqueda de Bienes</h2></div>
+        <div class="content-body">
+          <div class="card card-centrada">
+            <div class="card-header">Buscar Bien</div>
+            <div class="card-body">
+              <div class="form-centrado-wrap">
+                <div class="form-centrado">
+                  <div class="form-group">
+                    <label for="buscarTexto">Buscar por código, descripción o serie</label>
+                    <input id="buscarTexto" type="text" placeholder="Escriba para buscar..." onkeyup="buscarEnTiempoReal()">
+                  </div>
+                  <div class="actions actions-centradas">
+                    <button type="button" class="btn btn-primary" onclick="buscarProducto()">Buscar</button>
+                    <button type="button" class="btn btn-secondary" onclick="limpiarBusqueda()">Limpiar</button>
+                  </div>
+                </div>
+              </div>
+              <div class="table-container"><div id="resultadosBusqueda"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DOCUMENTOS -->
+      <div id="documentos" class="tab-content">
+        <div class="content-header"><h2>Creación de Documentos</h2></div>
+        <div class="content-body">
+          <div class="documentos-layout">
+            <div class="card">
+              <div class="card-body">
+                <div class="section-divider">
+                  <div class="titulo-plantilla">
+                    <h3>📄 1. Seleccionar Plantilla</h3>
+                    <select id="tipoDocumento" onchange="actualizarPlantilla()">
+                      <option value="ORDEN_SALIDA">Orden de Salida</option>
+                      <option value="TRANSFERENCIA">Transferencia</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="section-divider">
+                  <h3>📦 2. Datos del Bien</h3>
+                  <div class="form-group">
+                    <label for="codigoDocumento">Código Patrimonial</label>
+                    <input id="codigoDocumento" type="text" placeholder="Ingrese código patrimonial" onkeyup="buscarBienAuto()">
+                  </div>
+                  <input id="docCodigo" type="hidden"><input id="docSerie" type="hidden">
+                  <div class="form-grid">
+                    <div class="form-group"><label for="docDescripcion">Descripción</label><input id="docDescripcion" type="text"></div>
+                    <div class="form-group"><label for="docUnidad">Marca / Unidad</label><input id="docUnidad" type="text"></div>
+                  </div>
+                  <div class="form-grid">
+                    <div class="form-group"><label for="docModelo">Modelo</label><input id="docModelo" type="text"></div>
+                    <div class="form-group"><label for="docColor">Color</label><input id="docColor" type="text"></div>
+                  </div>
+                  <div style="display:flex;gap:12px;align-items:flex-end;">
+                    <div class="form-group" style="flex:1;">
+                      <label for="docEstado">Estado</label>
+                      <select id="docEstado"><option value="">Seleccione</option><option value="OPERATIVO">OPERATIVO</option><option value="AVERIADO">AVERIADO</option><option value="POR EVALUAR">POR EVALUAR</option></select>
+                    </div>
+                    <button type="button" class="btn btn-success" style="margin-bottom:12px;" onclick="agregarBienALista()">➕ Agregar</button>
+                  </div>
+                  <div id="bienEncontrado" class="bien-info" style="display:none;"></div>
+                  <div id="listaBienes" style="margin-top:12px;"></div>
+                </div>
+
+                <div id="camposOrdenSalida" class="section-divider">
+                  <h3>🚚 3. Datos de la Orden de Salida</h3>
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label for="responsableEntrega">Responsable del Traslado *</label>
+                      <input id="responsableEntrega" type="text" list="listaPersonal" onchange="buscarDniResponsable()">
+                      <datalist id="listaPersonal"></datalist>
+                    </div>
+                    <div class="form-group"><label for="responsableRecibe">DNI *</label><input id="responsableRecibe" type="text" oninput="soloNumeros(this)"></div>
+                    <div class="form-group"><label for="areaDestino">Dependencia de Destino *</label><input id="areaDestino" type="text"></div>
+                    <div class="form-group"><label for="fechaDocumento">Fecha</label><input id="fechaDocumento" type="date" oninput="generarVistaPreviaDocumento()"></div>
+                  </div>
+                  <div class="form-group"><label for="motivoDocumento">Motivo del Traslado *</label><input id="motivoDocumento" type="text"></div>
+                  <div class="form-group"><label for="observacionesDocumento">Observaciones</label><textarea id="observacionesDocumento" rows="2"></textarea></div>
+                </div>
+
+                <div id="camposTransferencia" class="section-divider" style="display:none;">
+                  <h3>🔄 3. Datos de la Transferencia</h3>
+                  <div class="form-grid">
+                    <div class="form-group"><label for="correlativoTransferencia">N° Correlativo *</label><input id="correlativoTransferencia" type="text"></div>
+                    <div class="form-group"><label for="personaDestinatariaTransferencia">Persona destinataria *</label><input id="personaDestinatariaTransferencia" type="text"></div>
+                    <div class="form-group"><label for="oficinaDestinatariaTransferencia">Oficina destinataria *</label><input id="oficinaDestinatariaTransferencia" type="text"></div>
+                  </div>
+                  <div class="form-group"><label for="referenciaTransferencia">Referencia</label><input id="referenciaTransferencia" type="text"></div>
+                  <div class="form-group"><label for="observacionesTransferencia">Observaciones</label><textarea id="observacionesTransferencia" rows="2"></textarea></div>
+                </div>
+
+                <div class="actions actions-centradas">
+                  <button type="button" class="btn btn-primary" onclick="generarVistaPreviaDocumento()">👁️ Actualizar Vista Previa</button>
+                  <button type="button" class="btn btn-secondary" onclick="limpiarFormularioDocumento()">🔄 Limpiar</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="card">
+                <div class="card-header">👁️ 4. Vista Previa</div>
+                <div class="card-body">
+                  <div id="vistaPreviaDocumento">
+                    <div style="text-align:center;margin-bottom:24px;">
+                      <div id="tituloDocumentoPreview" style="font-size:22px;font-weight:bold;color:#0F172A;">ORDEN DE SALIDA</div>
+                    </div>
+                    <p><strong>Fecha:</strong> <span id="previewFecha">--</span></p>
+                    <div id="previewCodigo" style="margin-top:12px;"></div>
+                    <hr style="margin:14px 0;">
+                    <p><strong id="labelEntrega">Responsable:</strong> <span id="previewEntrega"></span></p>
+                    <p><strong id="labelRecibe">DNI:</strong> <span id="previewRecibe"></span></p>
+                    <p><strong id="labelArea">Destino:</strong> <span id="previewArea"></span></p>
+                    <p><strong id="labelMotivo">Motivo:</strong> <span id="previewMotivo"></span></p>
+                    <p><strong id="labelObservaciones">Obs:</strong> <span id="previewObservaciones"></span></p>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-body download-bar">
+                  <span id="estadoGeneracionDoc" class="download-info">Listo para generar documento</span>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-danger" onclick="generarDocumentoOficial()">⚙️ Generar Documento</button>
+                    <button type="button" id="btnDescargarWord" class="btn btn-primary" style="display:none;">📄 Word</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MATERIALES -->
+      <div id="materiales" class="tab-content">
+        <div class="content-header"><h2>Materiales y Suministros</h2></div>
+        <div class="content-body">
+          <div class="stats-grid">
+            <div class="stat-card"><div class="stat-value" id="statTotal">-</div><div class="stat-label">Total Materiales</div></div>
+            <div class="stat-card"><div class="stat-value" id="statActivos">-</div><div class="stat-label">Activos</div></div>
+            <div class="stat-card"><div class="stat-value" id="statBajo">-</div><div class="stat-label">Stock Bajo (≤ 5)</div></div>
+            <div class="stat-card"><div class="stat-value" id="statSinStock">-</div><div class="stat-label">Sin Stock</div></div>
+            <div class="stat-card"><div class="stat-value" id="statUnidades">-</div><div class="stat-label">Unidades en Almacén</div></div>
+          </div>
+          <div class="card">
+            <div class="card-header">Inventario de Materiales</div>
+            <div class="card-body">
+              <div class="actions">
+                <button type="button" class="btn btn-primary" onclick="abrirModalNuevoMaterial(true)">➕ Nuevo Material</button>
+                <button type="button" class="btn btn-success" onclick="abrirModalMovimientoMaterial('INGRESO')">📥 Ingreso</button>
+                <button type="button" class="btn btn-warning" onclick="abrirModalMovimientoMaterial('SALIDA')">📤 Salida</button>
+                <button type="button" class="btn btn-info" onclick="abrirModalHistorialMaterial()">📋 Kardex</button>
+                <button type="button" class="btn btn-secondary" onclick="exportarMaterialesCSVLocal()">📊 Exportar CSV</button>
+              </div>
+              <input type="text" id="searchBox" placeholder="🔍 Buscar por descripción, marca, modelo o ID..." onkeyup="buscarMaterial()" style="width:100%;margin-bottom:14px;">
+              <div id="tablaMateriales"><div class="loading" style="display:block;">Cargando materiales...</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- IMPORTACIÓN MASIVA -->
+      <div id="importacion" class="tab-content">
+        <div class="content-header"><h2>Importación Masiva</h2></div>
+        <div class="content-body">
+          <div class="importacion-layout">
+            <div class="card">
+              <div class="card-header">📦 Bienes Patrimoniales</div>
+              <div class="card-body">
+                <p style="color:#555;margin-bottom:14px;">Importe bienes desde Excel (.xlsx).</p>
+                <button type="button" class="btn btn-info" onclick="descargarPlantillaBienes()">📄 Descargar Plantilla</button><br><br>
+                <input type="file" id="excelBienes" accept=".xlsx,.xls"><br><br>
+                <button type="button" class="btn btn-success" onclick="leerExcelBienes()">📂 Cargar archivo</button>
+                <div id="resultadoAnalisis" style="margin-top:16px;"></div>
+                <div id="previewBienes" style="display:none;margin-top:16px;">
+                  <h3>Vista previa</h3>
+                  <div class="table-container"><table id="tablaPreviewBienes"><thead></thead><tbody></tbody></table></div>
+                </div>
+                <button type="button" id="btnImportarBienes" class="btn btn-success" style="display:none;margin-top:16px;" onclick="importarBienes()">🚀 Importar bienes</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">🧱 Materiales</div>
+              <div class="card-body">
+                <p style="color:#555;margin-bottom:14px;">Importe materiales desde Excel (.xlsx).</p>
+                <button type="button" class="btn btn-info" onclick="descargarPlantillaMateriales()">📄 Descargar Plantilla</button><br><br>
+                <input type="file" id="excelMateriales" accept=".xlsx,.xls"><br><br>
+                <button type="button" class="btn btn-success" onclick="leerExcelMateriales()">📂 Cargar archivo</button>
+                <div id="resultadoAnalisisMateriales" style="margin-top:16px;"></div>
+                <div id="previewMateriales" style="display:none;margin-top:16px;">
+                  <h3>Vista previa</h3>
+                  <div class="table-container"><table id="tablaPreviewMateriales"><thead></thead><tbody></tbody></table></div>
+                </div>
+                <button type="button" id="btnImportarMateriales" class="btn btn-success" style="display:none;margin-top:16px;" onclick="importarMateriales()">🚀 Importar materiales</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONFIGURACIÓN -->
+      <div id="configuracion" class="tab-content">
+        <div class="content-header"><h2>Configuración del Sistema</h2></div>
+        <div class="content-body">
+          <div class="card card-centrada">
+            <div class="card-header">Herramientas Rápidas</div>
+            <div class="card-body">
+              <div class="actions actions-centradas">
+                <button type="button" class="btn btn-info" onclick="loadListas()">Recargar Catálogos</button>
+                <button type="button" class="btn btn-warning" onclick="limpiarTodosFormularios()">Limpiar Formularios</button>
+              </div>
+              <div id="configResults" style="max-width:720px;margin:12px auto 0;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALES -->
+  <div class="modal-overlay" id="modalNuevoMaterial">
+    <div class="modal-box">
+      <h2 id="tituloModalMaterial">➕ Registrar Material</h2>
+      <form id="formNuevoMaterial" onsubmit="return guardarNuevoMaterial(event)">
+        <div class="form-group"><label for="matDescripcion">Descripción *</label><input type="text" id="matDescripcion" required></div>
+        <div class="form-grid">
+          <div class="form-group"><label for="matMarca">Marca</label><input type="text" id="matMarca"></div>
+          <div class="form-group"><label for="matModelo">Modelo</label><input type="text" id="matModelo"></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="matUnidad">Unidad *</label>
+            <select id="matUnidad" required><option value="UNIDAD">UNIDAD</option><option value="CAJA">CAJA</option><option value="METRO">METRO</option><option value="ROLLO">ROLLO</option><option value="RESMA">RESMA</option></select>
+          </div>
+          <div class="form-group"><label for="matStock">Stock</label><input type="number" id="matStock" min="0" value="0"></div>
+        </div>
+        <div class="form-group"><label for="matNombreDoc">Documento (opcional)</label><input type="text" id="matNombreDoc"></div>
+        <div class="form-grid">
+          <div class="form-group"><label for="matAdjunto">📎 Adjuntos</label><input type="file" id="matAdjunto" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple></div>
+          <div class="form-group">
+            <label for="matFoto">📷 Fotografía</label>
+            <input type="file" id="matFoto" accept="image/*" capture="environment" onchange="previsualizarFotoMaterial(event)">
+            <div id="previewFotoMaterial" style="margin-top:8px;"></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="cerrarModal('modalNuevoMaterial')">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnGuardarNuevo">💾 Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalMovimientoMaterial">
+    <div class="modal-box">
+      <h2 id="tituloMovimientoMaterial">📥 Registrar Movimiento</h2>
+      <form id="formMovimientoMaterial" onsubmit="return guardarMovimientoMaterial(event)">
+        <div class="form-group"><label for="movMaterial">Material *</label><select id="movMaterial" required onchange="mostrarStockActual()"></select></div>
+        <div class="message info" id="infoStock" style="display:none;">Stock actual: <strong id="stockActualTexto">0</strong></div>
+        <div class="form-grid">
+          <div class="form-group"><label for="movCantidad">Cantidad *</label><input type="number" id="movCantidad" min="1" required></div>
+          <div class="form-group"><label for="movDocumento">Documento *</label><input type="text" id="movDocumento" required></div>
+        </div>
+        <div class="form-group"><label for="movObservaciones">Observaciones</label><textarea id="movObservaciones" rows="2"></textarea></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="cerrarModal('modalMovimientoMaterial')">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnGuardarMovMat">💾 Registrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalHistorialMaterial">
+    <div class="modal-box modal-lg">
+      <h2>📋 Kardex de Materiales</h2>
+      <div class="form-grid">
+        <div class="form-group"><label for="filtroTipoMaterial">Tipo</label><select id="filtroTipoMaterial" onchange="cargarHistorialMaterial()"><option value="">TODOS</option><option value="INGRESO">INGRESOS</option><option value="SALIDA">SALIDAS</option></select></div>
+        <div class="form-group"><label for="filtroMaterialHistorial">Material</label><select id="filtroMaterialHistorial" onchange="cargarHistorialMaterial()"><option value="">TODOS</option></select></div>
+      </div>
+      <div id="tablaHistorialMaterial" style="max-height:420px;overflow-y:auto;"></div>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="cerrarModal('modalHistorialMaterial')">Cerrar</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalFichaBien">
+    <div class="modal-box modal-lg">
+      <h2 id="tituloFichaBien">📋 Ficha del Bien</h2>
+      <div id="contenidoFichaBien"></div>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="cerrarModal('modalFichaBien')">Cerrar</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalVerFotoBien">
+    <div class="modal-box modal-lg">
+      <h2 id="tituloModalFotoBien">📷 Fotografía del Bien</h2>
+      <div id="contenidoModalFotoBien" style="text-align:center;"></div>
+      <div class="modal-actions">
+        <a id="enlaceFotoNuevaPestana" href="#" target="_blank" class="btn btn-info" style="display:none;">🔗 Abrir original</a>
+        <button type="button" class="btn btn-secondary" onclick="cerrarModal('modalVerFotoBien')">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let TOKEN = localStorage.getItem("orecom_token") || "";
+    let sesionActual = JSON.parse(localStorage.getItem("orecom_user") || "null");
+    let currentTab = "dashboard";
+    let bienesLista = [];
+    let productoExistente = null;
+    let timeoutAuto = null;
+    let searchTimeout = null;
+    let destinoFotoCodigo = "codigoProd";
+    let baseMatrizCacheLocal = null;
+    let inventarioActualLista = [];
+    let resumenAgrupadoActual = [];
+    let listaMaterialesModule = [];
+    let tipoMovimientoMaterial = "";
+    let registrosValidos = [];
+    let registrosValidosMateriales = [];
+
+    function apiFetch(url, options = {}) {
+      const hdrs = { ...(options.headers || {}) };
+      if (TOKEN) hdrs["Authorization"] = `Bearer ${TOKEN}`;
+      if (!(options.body instanceof FormData) && !hdrs["Content-Type"]) {
+        hdrs["Content-Type"] = "application/json";
+      }
+      return fetch(url, { ...options, headers: hdrs }).then(async res => {
+        if (res.status === 401) {
+          cerrarSesion();
+          throw new Error("Sesión expirada");
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || data.mensaje || "Error en la solicitud");
+        return data;
+      });
+    }
+
+    function notificar(mensaje, tipo = "info") {
+      const container = document.getElementById("toastContainer");
+      const el = document.createElement("div");
+      el.className = `toast ${tipo}`;
+      el.textContent = mensaje;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 3800);
+    }
+
+    function esAdmin() { return sesionActual && sesionActual.rol === "ADMIN"; }
+    function puedeVerTodo() { return sesionActual && (sesionActual.rol === "ADMIN" || sesionActual.rol === "INVITADO"); }
+    function miEmail() { return sesionActual ? sesionActual.email : ""; }
+
+    async function doLogin(e) {
+      e.preventDefault();
+      const usuario = document.getElementById("loginCorreo").value.trim();
+      const password = document.getElementById("loginClave").value;
+      const msg = document.getElementById("loginMensaje");
+      msg.textContent = "";
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ usuario, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Credenciales inválidas");
+        TOKEN = data.access_token;
+        sesionActual = data.usuario;
+        localStorage.setItem("orecom_token", TOKEN);
+        localStorage.setItem("orecom_user", JSON.stringify(sesionActual));
+        arrancarApp();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    function cerrarSesion() {
+      TOKEN = "";
+      sesionActual = null;
+      localStorage.removeItem("orecom_token");
+      localStorage.removeItem("orecom_user");
+      document.getElementById("mainApp").style.display = "none";
+      document.getElementById("loginScreen").style.display = "flex";
+    }
+
+    function arrancarApp() {
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("mainApp").style.display = "flex";
+      document.getElementById("infoUsuarioSidebar").textContent = `${sesionActual.email} (${sesionActual.rol})`;
+      const hoy = new Date();
+      const haceMes = new Date();
+      haceMes.setMonth(haceMes.getMonth() - 1);
+      document.getElementById("fechaMov").valueAsDate = hoy;
+      document.getElementById("fechaDesde").valueAsDate = haceMes;
+      document.getElementById("fechaHasta").valueAsDate = hoy;
+      document.getElementById("fechaDocumento").valueAsDate = hoy;
+      loadListas();
+      cargarPersonal();
+      apiFetch("/api/matriz/indice").then(idx => { baseMatrizCacheLocal = idx; }).catch(() => {});
+      showTab("dashboard");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (TOKEN && sesionActual) arrancarApp();
+    });
+
+    function toggleMenu() {
+      document.querySelector(".sidebar").classList.toggle("open");
+      document.getElementById("menuOverlay").classList.toggle("show");
+    }
+    function cerrarMenu() {
+      document.querySelector(".sidebar").classList.remove("open");
+      document.getElementById("menuOverlay").classList.remove("show");
+    }
+
+    function showTab(tabName, element = null) {
+      document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".nav-link").forEach(l => l.classList.remove("active"));
+      document.getElementById(tabName)?.classList.add("active");
+      if (element) element.classList.add("active");
+      currentTab = tabName;
+      cerrarMenu();
+      if (tabName === "dashboard") loadDashboard();
+      if (tabName === "inventario") mostrarStock();
+      if (tabName === "documentos") { renderizarListaBienes(); generarVistaPreviaDocumento(); }
+      if (tabName === "materiales") cargarMateriales();
+    }
+
+    async function loadListas() {
+      const data = await apiFetch("/api/catalogos");
+      const uSel = document.getElementById("unidadProd");
+      const gSel = document.getElementById("grupoProd");
+      uSel.innerHTML = (data.unidades || []).map(u => `<option value="${u}">${u}</option>`).join("");
+      gSel.innerHTML = (data.grupos || []).map(g => `<option value="${g}">${g}</option>`).join("");
+    }
+
+    async function cargarPersonal() {
+      const personas = await apiFetch("/api/personal");
+      document.getElementById("listaPersonal").innerHTML = (personas || []).map(p => `<option value="${p.nombre}">`).join("");
+    }
+
+    async function buscarDniResponsable() {
+      const nombre = document.getElementById("responsableEntrega").value.trim();
+      if (!nombre) return;
+      const lista = await apiFetch(`/api/personal?q=${encodeURIComponent(nombre)}`);
+      const match = lista.find(p => p.nombre.toLowerCase() === nombre.toLowerCase());
+      if (match) document.getElementById("responsableRecibe").value = match.dni;
+    }
+
+    function soloNumeros(input) { input.value = input.value.replace(/[^0-9]/g, ""); }
+    function formatearCodigoBarras(input) { input.value = String(input.value || "").replace(/\D/g, "").slice(0, 7); }
+    function formatearCodigoPatrimonial(input) {
+      input.value = String(input.value || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
+      autocompletarProducto();
+    }
+
+    function abrirFotoCodigo(inputId) {
+      destinoFotoCodigo = inputId;
+      const inp = document.getElementById("inputFotoCodigo");
+      inp.value = "";
+      inp.click();
+    }
+
+    function procesarFotoCodigo(event) {
+      const file = event.target.files?.[0];
+      if (!file || typeof Html5Qrcode === "undefined") return;
+      const scannerTmp = new Html5Qrcode("qrReader", false);
+      notificar("Leyendo código desde la foto...", "info");
+      scannerTmp.scanFile(file, true)
+        .then(decodedText => {
+          const limpio = String(decodedText || "").trim().toUpperCase();
+          const el = document.getElementById(destinoFotoCodigo);
+          if (el && limpio) {
+            el.value = destinoFotoCodigo === "codigoBarrasProd" ? limpio.replace(/\D/g, "").slice(0, 7) : limpio;
+            if (destinoFotoCodigo === "codigoProd") autocompletarProducto();
+            notificar("Código detectado: " + el.value, "success");
+          }
+        })
+        .catch(() => notificar("No se pudo leer código claro en la foto.", "warning"));
+    }
+
+    async function loadDashboard() {
+      const d = await apiFetch("/api/dashboard");
+      document.getElementById("statsGrid").innerHTML = `
+        <div class="stat-card"><div class="stat-value">${d.bienes_activos}</div><div class="stat-label">Bienes Activos</div></div>
+        <div class="stat-card"><div class="stat-value">${d.total_bienes}</div><div class="stat-label">Total Bienes</div></div>
+        <div class="stat-card"><div class="stat-value">${d.bienes_salida}</div><div class="stat-label">En Salida</div></div>
+        <div class="stat-card"><div class="stat-value">${d.total_materiales}</div><div class="stat-label">Materiales</div></div>
+      `;
+    }
+
+    async function showStockAlerts() {
+      const bajas = await apiFetch("/api/movimientos-bienes?tipo=BAJA");
+      const cont = document.getElementById("alertsContainer");
+      if (!bajas.length) {
+        cont.innerHTML = `<div class="message info">No hay movimientos de BAJA registrados.</div>`;
+        return;
+      }
+      cont.innerHTML = `<div class="table-container"><table><thead><tr><th>Código</th><th>Bien</th><th>Serie</th><th>Fecha</th><th>Usuario</th><th>Obs</th></tr></thead><tbody>` +
+        bajas.map(p => `<tr><td>${p.codigo}</td><td>${p.nombreProducto}</td><td>${p.serie}</td><td>${p.fecha}</td><td>${p.usuario}</td><td>${p.observaciones}</td></tr>`).join("") +
+        `</tbody></table></div>`;
+    }
+
+    function seleccionarOpcionFlexible(selectEl, valorDeseado) {
+      if (!selectEl || !valorDeseado) return;
+      const obj = String(valorDeseado).trim().toLowerCase();
+      for (let i = 0; i < selectEl.options.length; i++) {
+        if (selectEl.options[i].value.toLowerCase() === obj || selectEl.options[i].text.toLowerCase() === obj) {
+          selectEl.selectedIndex = i;
+          return;
+        }
+      }
+      const opt = document.createElement("option");
+      opt.value = valorDeseado.trim().toUpperCase();
+      opt.textContent = valorDeseado.trim().toUpperCase();
+      selectEl.appendChild(opt);
+      selectEl.value = opt.value;
+    }
+
+        let timeoutBarras = null;
+    function autocompletarDesdeBarras() {
+      const consulta = String(document.getElementById("codigoBarrasProd")?.value || "").replace(/\D/g, "").trim();
+      clearTimeout(timeoutBarras);
+      if (consulta.length < 4) return;
+      timeoutBarras = setTimeout(async () => {
+        try {
+          const data = await apiFetch(`/api/bienes/buscar-referencia?q=${encodeURIComponent(consulta)}`);
+          if (!data || !data.encontrado) return;
+          if (data.codigo) document.getElementById("codigoProd").value = String(data.codigo).trim().toUpperCase();
+          if (data.codigoBarras) document.getElementById("codigoBarrasProd").value = String(data.codigoBarras).replace(/\D/g, "").slice(0, 7);
+          if (data.nombre) document.getElementById("nombreProd").value = data.nombre;
+          if (data.serie) document.getElementById("serieProd").value = data.serie;
+          if (data.modelo) document.getElementById("modeloProd").value = data.modelo;
+          if (data.unidad) seleccionarOpcionFlexible(document.getElementById("unidadProd"), data.unidad);
+          if (data.grupo) seleccionarOpcionFlexible(document.getElementById("grupoProd"), data.grupo);
+          if (data.existe) {
+            productoExistente = data;
+            document.getElementById("btnModificar").style.display = "inline-flex";
+            document.getElementById("msgProd").innerHTML = `<div class="message success">📦 Bien existente (${data.estado}). Puede editar y pulsar <strong>Modificar</strong>.</div>`;
+          } else {
+            productoExistente = null;
+            document.getElementById("btnModificar").style.display = "none";
+            document.getElementById("msgProd").innerHTML = `<div class="message info">📋 Autocompletado desde <strong>BaseMatriz</strong>. Revise y pulse <strong>Registrar Bien</strong>.</div>`;
+          }
+        } catch (err) {}
+      }, 250);
+    }
+
+    function autocompletarProducto() {
+      const consulta = document.getElementById("codigoProd").value.trim().toUpperCase();
+      const btnMod = document.getElementById("btnModificar");
+      const msgDiv = document.getElementById("msgProd");
+      clearTimeout(timeoutAuto);
+      if (consulta.length < 3) {
+        productoExistente = null;
+        btnMod.style.display = "none";
+        msgDiv.innerHTML = "";
+        return;
+      }
+      timeoutAuto = setTimeout(async () => {
+        const data = await apiFetch(`/api/bienes/buscar-referencia?q=${encodeURIComponent(consulta)}`);
+        if (!data.encontrado) {
+          productoExistente = null;
+          btnMod.style.display = "none";
+          msgDiv.innerHTML = `<div class="message info">Bien nuevo. Complete y pulse <strong>Registrar Bien</strong>.</div>`;
+          return;
+        }
+        if (data.nombre) document.getElementById("nombreProd").value = data.nombre;
+        if (data.serie) document.getElementById("serieProd").value = data.serie;
+        if (data.modelo) document.getElementById("modeloProd").value = data.modelo;
+        if (data.codigoBarras) document.getElementById("codigoBarrasProd").value = data.codigoBarras;
+        if (data.unidad) seleccionarOpcionFlexible(document.getElementById("unidadProd"), data.unidad);
+        if (data.grupo) seleccionarOpcionFlexible(document.getElementById("grupoProd"), data.grupo);
+
+        if (data.existe) {
+          productoExistente = data;
+          btnMod.style.display = "inline-flex";
+          msgDiv.innerHTML = `<div class="message success">📦 Bien existente (${data.estado}). Puede editar y pulsar <strong>Modificar</strong>.</div>`;
+        } else {
+          productoExistente = null;
+          btnMod.style.display = "none";
+          msgDiv.innerHTML = `<div class="message info">📋 Autocompletado desde <strong>BaseMatriz</strong>.</div>`;
+        }
+      }, 250);
+    }
+
+    async function subirArchivoSiExiste(fileInputId) {
+      const file = document.getElementById(fileInputId)?.files?.[0];
+      if (!file) return "";
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await apiFetch("/api/upload", { method: "POST", body: fd });
+      return res.url || "";
+    }
+
+    async function registrarProducto(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btnRegistrar");
+      btn.disabled = true;
+      try {
+        const fotoUrl = await subirArchivoSiExiste("fotoProducto");
+        const payload = {
+          codigo: document.getElementById("codigoProd").value.trim(),
+          codigo_barras: document.getElementById("codigoBarrasProd").value.trim() || null,
+          nombre: document.getElementById("nombreProd").value.trim(),
+          serie: document.getElementById("serieProd").value.trim(),
+          unidad: document.getElementById("unidadProd").value,
+          grupo: document.getElementById("grupoProd").value,
+          modelo: document.getElementById("modeloProd").value.trim() || null,
+          foto_url: fotoUrl || null,
+          propietario: miEmail()
+        };
+        const res = await apiFetch("/api/bienes", { method: "POST", body: JSON.stringify(payload) });
+        notificar(res.mensaje, "success");
+        const cod = payload.codigo;
+        limpiarFormProducto();
+        showTab("movimientos");
+        document.getElementById("codigoMov").value = cod;
+        document.getElementById("tipoMov").value = "INGRESO";
+        document.getElementById("obsMov").value = "Registro inicial del bien";
+      } catch (err) {
+        document.getElementById("msgProd").innerHTML = `<div class="message error">❌ ${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function modificarProducto() {
+      if (!productoExistente) return;
+      const fotoUrl = await subirArchivoSiExiste("fotoProducto");
+      const payload = {
+        codigo_barras: document.getElementById("codigoBarrasProd").value.trim() || null,
+        nombre: document.getElementById("nombreProd").value.trim(),
+        serie: document.getElementById("serieProd").value.trim(),
+        unidad: document.getElementById("unidadProd").value,
+        grupo: document.getElementById("grupoProd").value,
+        modelo: document.getElementById("modeloProd").value.trim() || null
+      };
+      if (fotoUrl) payload.foto_url = fotoUrl;
+      const res = await apiFetch(`/api/bienes/${encodeURIComponent(productoExistente.codigo)}`, { method: "PUT", body: JSON.stringify(payload) });
+      notificar(res.mensaje, "success");
+    }
+
+    function limpiarFormProducto() {
+      document.getElementById("formProducto").reset();
+      document.getElementById("msgProd").innerHTML = "";
+      document.getElementById("btnModificar").style.display = "none";
+      productoExistente = null;
+    }
+
+    async function registrarMovimiento(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btnGuardarMovBien");
+      btn.disabled = true;
+      try {
+        const docUrl = await subirArchivoSiExiste("documentoMov");
+        const payload = {
+          codigo_bien: document.getElementById("codigoMov").value.trim(),
+          fecha: document.getElementById("fechaMov").value,
+          tipo: document.getElementById("tipoMov").value,
+          observaciones: document.getElementById("obsMov").value.trim(),
+          documento_url: docUrl || null
+        };
+        const res = await apiFetch("/api/movimientos-bienes", { method: "POST", body: JSON.stringify(payload) });
+        notificar(res.mensaje, "success");
+        limpiarFormMovimiento();
+        loadDashboard();
+      } catch (err) {
+        document.getElementById("msgMov").innerHTML = `<div class="message error">❌ ${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function limpiarFormMovimiento() {
+      document.getElementById("formMovimientoBien").reset();
+      document.getElementById("fechaMov").valueAsDate = new Date();
+    }
+
+    function renderTablaStockItems(lista) {
+      const cont = document.getElementById("stockTable");
+      if (!lista.length) {
+        cont.innerHTML = `<div class="message warning">No hay bienes para mostrar.</div>`;
+        return;
+      }
+      cont.innerHTML = `<table><thead><tr><th>Código</th><th>Cód. Barras</th><th>Descripción</th><th>Serie</th><th>Marca</th><th>Ubicación</th><th>Estado</th><th>📷</th><th>Ficha</th></tr></thead><tbody>` +
+        lista.map(p => {
+          const badge = p.estado === "ACTIVO" ? "badge-success" : p.estado === "BAJA" ? "badge-danger" : "badge-warning";
+          const fotoBtn = p.fotoUrl ? `<button type="button" class="btn btn-info btn-sm" onclick="verFoto('${p.codigo}')">📷</button>` : "—";
+          return `<tr>
+            <td><strong>${p.codigo}</strong></td><td>${p.codigoBarras || "—"}</td><td>${p.nombre}</td><td>${p.serie}</td>
+            <td>${p.unidad}</td><td>${p.grupo}</td><td><span class="badge ${badge}">${p.estado}</span></td>
+            <td>${fotoBtn}</td>
+            <td><button type="button" class="btn btn-primary btn-sm" onclick="verFichaBien('${p.codigo}')">📋</button></td>
+          </tr>`;
+        }).join("") + `</tbody></table>`;
+    }
+
+    async function mostrarStock(soloInactivos = false) {
+      document.getElementById("loading").style.display = "block";
+      const data = await apiFetch("/api/bienes");
+      document.getElementById("loading").style.display = "none";
+      inventarioActualLista = soloInactivos ? data.filter(x => x.estado !== "ACTIVO") : data;
+      renderTablaStockItems(inventarioActualLista);
+      document.getElementById("cardResumenInventario").style.display = inventarioActualLista.length ? "block" : "none";
+      renderizarResumenInventario();
+    }
+
+    function mostrarAlertasInventario() { mostrarStock(true); }
+
+    function renderizarResumenInventario() {
+      const cont = document.getElementById("resumenInventarioTable");
+      const modo = document.getElementById("modoAgrupacionInv").value;
+      const filtro = (document.getElementById("filtroResumenInv").value || "").trim().toLowerCase();
+      const mapa = new Map();
+      inventarioActualLista.forEach(item => {
+        const tipo = (item.nombre || "SIN DESCRIPCIÓN").toUpperCase();
+        const marca = (item.unidad || "SIN MARCA").toUpperCase();
+        const modelo = (item.modelo || "SIN MODELO").toUpperCase();
+        const grupo = (item.grupo || "GENERAL").toUpperCase();
+        const clave = modo === "MARCA_MODELO" ? `${marca}||${modelo}` : modo === "GRUPO" ? grupo : `${tipo}||${marca}||${modelo}||${grupo}`;
+        if (!mapa.has(clave)) mapa.set(clave, { clave, modo, tipo, marca, modelo, grupo, total: 0, activos: 0, otros: 0 });
+        const g = mapa.get(clave);
+        g.total++;
+        if (item.estado === "ACTIVO") g.activos++; else g.otros++;
+      });
+      resumenAgrupadoActual = Array.from(mapa.values()).filter(g =>
+        !filtro || g.tipo.toLowerCase().includes(filtro) || g.marca.toLowerCase().includes(filtro) || g.modelo.toLowerCase().includes(filtro) || g.grupo.toLowerCase().includes(filtro)
+      ).sort((a, b) => b.total - a.total);
+      document.getElementById("totalResumenInvTexto").textContent = `Grupos: ${resumenAgrupadoActual.length} | Unidades: ${resumenAgrupadoActual.reduce((s, x) => s + x.total, 0)}`;
+      cont.innerHTML = `<table><thead><tr><th>Tipo</th><th>Marca</th><th>Modelo</th><th>Ubicación</th><th>Activos</th><th>Otros</th><th>Total</th><th>Ver</th></tr></thead><tbody>` +
+        resumenAgrupadoActual.map((g, i) => `<tr>
+          <td><strong>${g.tipo}</strong></td><td>${g.marca}</td><td>${g.modelo}</td><td>${g.grupo}</td>
+          <td><span class="badge badge-success">${g.activos}</span></td><td>${g.otros}</td><td><strong>${g.total}</strong></td>
+          <td><button type="button" class="btn btn-primary btn-sm" onclick="filtrarTablaPorGrupoResumen(${i})">🔍</button></td>
+        </tr>`).join("") + `</tbody></table>`;
+    }
+
+    function filtrarTablaPorGrupoResumen(idx) {
+      const g = resumenAgrupadoActual[idx];
+      if (!g) return;
+      const fil = inventarioActualLista.filter(item =>
+        (item.nombre || "SIN DESCRIPCIÓN").toUpperCase() === g.tipo &&
+        (item.unidad || "SIN MARCA").toUpperCase() === g.marca &&
+        (item.modelo || "SIN MODELO").toUpperCase() === g.modelo &&
+        (item.grupo || "GENERAL").toUpperCase() === g.grupo
+      );
+      renderTablaStockItems(fil);
+      document.getElementById("badgeFiltroActivo").textContent = `Filtrado: ${g.tipo} (${fil.length})`;
+      document.getElementById("badgeFiltroActivo").style.display = "inline-block";
+      document.getElementById("btnQuitarFiltroInv").style.display = "inline-flex";
+    }
+
+    function limpiarFiltroTablaInventario() {
+      document.getElementById("badgeFiltroActivo").style.display = "none";
+      document.getElementById("btnQuitarFiltroInv").style.display = "none";
+      renderTablaStockItems(inventarioActualLista);
+    }
+
+    function descargarCSV(nombreArchivo, encabezado, filas) {
+      const csv = "\uFEFF" + encabezado + "\n" + filas.join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = nombreArchivo; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportarStockCSVLocal() {
+      descargarCSV("Inventario_ORECOM.csv", "Codigo,Barras,Descripcion,Serie,Marca,Ubicacion,Estado",
+        inventarioActualLista.map(p => `"${p.codigo}","${p.codigoBarras}","${p.nombre}","${p.serie}","${p.unidad}","${p.grupo}","${p.estado}"`));
+    }
+
+    function exportarResumenInventarioCSV() {
+      descargarCSV("Resumen_Inventario.csv", "Tipo,Marca,Modelo,Ubicacion,Activos,Otros,Total",
+        resumenAgrupadoActual.map(g => `"${g.tipo}","${g.marca}","${g.modelo}","${g.grupo}",${g.activos},${g.otros},${g.total}`));
+    }
+
+    async function verFoto(codigo) {
+      const item = inventarioActualLista.find(x => x.codigo === codigo);
+      document.getElementById("tituloModalFotoBien").textContent = `📷 Fotografía — ${codigo}`;
+      document.getElementById("contenidoModalFotoBien").innerHTML = item?.fotoUrl
+        ? `<img src="${item.fotoUrl}" style="max-width:100%;max-height:65vh;border-radius:8px;">`
+        : `<div class="message warning">Sin fotografía registrada.</div>`;
+      const enlace = document.getElementById("enlaceFotoNuevaPestana");
+      if (item?.fotoUrl) { enlace.href = item.fotoUrl; enlace.style.display = "inline-flex"; }
+      document.getElementById("modalVerFotoBien").classList.add("active");
+    }
+
+    async function verFichaBien(codigo) {
+      document.getElementById("tituloFichaBien").textContent = `📋 Ficha del Bien — ${codigo}`;
+      document.getElementById("contenidoFichaBien").innerHTML = `<div class="loading" style="display:block;">Cargando...</div>`;
+      document.getElementById("modalFichaBien").classList.add("active");
+      const res = await apiFetch(`/api/bienes/${encodeURIComponent(codigo)}/ficha`);
+      if (!res.ok) return;
+      const b = res.bien;
+      document.getElementById("contenidoFichaBien").innerHTML = `
+        <p><strong>Código:</strong> ${b.codigo} | <strong>Estado:</strong> ${b.estado} | <strong>Serie:</strong> ${b.serie}</p>
+        <p style="margin-top:6px;"><strong>Descripción:</strong> ${b.nombre} | <strong>Marca/Modelo:</strong> ${b.unidad} / ${b.modelo || "—"}</p>
+        <p style="margin-top:6px;"><strong>Stickers:</strong> ${b.codigosInventario || "Ninguno"}</p>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <input type="text" id="nuevoAnioInv" value="2026" style="width:85px;">
+          <input type="text" id="nuevoCodigoInv" placeholder="Nuevo código de inventario" style="flex:1;min-width:180px;">
+          <button type="button" class="btn btn-success btn-sm" onclick="guardarStickerInventario('${b.codigo}')">➕ Agregar</button>
+        </div>
+        <h3 style="margin:16px 0 8px;color:#0F172A;">Movimientos (${res.movimientos.length})</h3>
+        <table><thead><tr><th>Fecha</th><th>Tipo</th><th>Usuario</th><th>Observaciones</th></tr></thead><tbody>` +
+        res.movimientos.map(m => `<tr><td>${m.fecha}</td><td>${m.tipo}</td><td>${m.usuario}</td><td>${m.observaciones}</td></tr>`).join("") +
+        `</tbody></table>`;
+    }
+
+    async function guardarStickerInventario(codigo) {
+      const anio = document.getElementById("nuevoAnioInv").value.trim();
+      const codigoSticker = document.getElementById("nuevoCodigoInv").value.trim();
+      if (!codigoSticker) return;
+      const res = await apiFetch(`/api/bienes/${encodeURIComponent(codigo)}/stickers`, {
+        method: "POST", body: JSON.stringify({ anio, codigo_sticker: codigoSticker })
+      });
+      notificar(res.mensaje, "success");
+      verFichaBien(codigo);
+    }
+
+    async function mostrarHistorial() {
+      const fd = document.getElementById("fechaDesde").value;
+      const fh = document.getElementById("fechaHasta").value;
+      const tp = document.getElementById("filtroTipoReporte").value;
+      const rows = await apiFetch(`/api/movimientos-bienes?fecha_desde=${fd}&fecha_hasta=${fh}&tipo=${tp}`);
+      document.getElementById("historialTable").innerHTML = `<table id="tablaHistorial"><thead><tr><th>Fecha</th><th>Código</th><th>Bien</th><th>Serie</th><th>Tipo</th><th>Obs</th></tr></thead><tbody>` +
+        rows.map(m => `<tr><td>${m.fecha}</td><td><strong>${m.codigo}</strong></td><td>${m.nombreProducto}</td><td>${m.serie}</td><td>${m.tipo}</td><td>${m.observaciones}</td></tr>`).join("") +
+        `</tbody></table>`;
+      filtrarMovimientosPorCodigo();
+    }
+
+    function filtrarMovimientosPorCodigo() {
+      const f = document.getElementById("filtroCodigo").value.trim().toUpperCase();
+      const filas = document.getElementById("tablaHistorial")?.rows;
+      if (!filas) return;
+      for (let i = 1; i < filas.length; i++) {
+        filas[i].style.display = (!f || filas[i].cells[1].textContent.toUpperCase().includes(f)) ? "" : "none";
+      }
+    }
+
+    function exportarReporte() {
+      const filas = Array.from(document.querySelectorAll("#tablaHistorial tbody tr")).filter(r => r.style.display !== "none");
+      descargarCSV("Reporte_Movimientos.csv", "Fecha,Codigo,Bien,Serie,Tipo,Observaciones",
+        filas.map(r => Array.from(r.cells).map(c => `"${c.textContent.trim()}"`).join(",")));
+    }
+
+    function buscarEnTiempoReal() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => { if (document.getElementById("buscarTexto").value.trim().length >= 2) buscarProducto(); }, 250);
+    }
+
+    async function buscarProducto() {
+      const q = document.getElementById("buscarTexto").value.trim();
+      const rows = await apiFetch(`/api/bienes?q=${encodeURIComponent(q)}`);
+      document.getElementById("resultadosBusqueda").innerHTML = `<table><thead><tr><th>Código</th><th>Descripción</th><th>Serie</th><th>Marca</th><th>Ubicación</th><th>Estado</th><th>Ficha</th></tr></thead><tbody>` +
+        rows.map(r => `<tr><td><strong>${r.codigo}</strong></td><td>${r.nombre}</td><td>${r.serie}</td><td>${r.unidad}</td><td>${r.grupo}</td><td>${r.estado}</td><td><button type="button" class="btn btn-primary btn-sm" onclick="verFichaBien('${r.codigo}')">📋</button></td></tr>`).join("") +
+        `</tbody></table>`;
+    }
+
+    function limpiarBusqueda() { document.getElementById("buscarTexto").value = ""; document.getElementById("resultadosBusqueda").innerHTML = ""; }
+
+    function actualizarPlantilla() {
+      const t = document.getElementById("tipoDocumento").value;
+      document.getElementById("camposOrdenSalida").style.display = t === "TRANSFERENCIA" ? "none" : "block";
+      document.getElementById("camposTransferencia").style.display = t === "TRANSFERENCIA" ? "block" : "none";
+      generarVistaPreviaDocumento();
+    }
+
+    function buscarBienAuto() {
+      clearTimeout(window.bienTimeout);
+      window.bienTimeout = setTimeout(async () => {
+        const cod = document.getElementById("codigoDocumento").value.trim();
+        if (cod.length < 2) return;
+        const d = await apiFetch(`/api/bienes/buscar-referencia?q=${encodeURIComponent(cod)}`);
+        const panel = document.getElementById("bienEncontrado");
+        if (d.encontrado) {
+          document.getElementById("docCodigo").value = d.codigo;
+          document.getElementById("docDescripcion").value = d.nombre || "";
+          document.getElementById("docSerie").value = d.serie || "";
+          document.getElementById("docUnidad").value = d.unidad || "";
+          document.getElementById("docModelo").value = d.modelo || "";
+          panel.style.display = "block";
+          panel.innerHTML = `<strong>✅ Encontrado (${d.origen}):</strong> ${d.nombre}`;
+        }
+      }, 300);
+    }
+
+    function agregarBienALista() {
+      const codigo = (document.getElementById("codigoDocumento").value || document.getElementById("docCodigo").value).trim().toUpperCase();
+      const descripcion = document.getElementById("docDescripcion").value.trim();
+      if (!codigo && !descripcion) { notificar("Ingrese código o descripción", "warning"); return; }
+      bienesLista.push({
+        codigo, descripcion: descripcion || "Bien",
+        serie: document.getElementById("docSerie").value.trim(),
+        unidad: document.getElementById("docUnidad").value.trim(),
+        modelo: document.getElementById("docModelo").value.trim(),
+        color: document.getElementById("docColor").value.trim(),
+        estado: document.getElementById("docEstado").value
+      });
+      ["codigoDocumento","docCodigo","docDescripcion","docSerie","docUnidad","docModelo","docColor","docEstado"].forEach(id => document.getElementById(id).value = "");
+      document.getElementById("bienEncontrado").style.display = "none";
+      renderizarListaBienes(); generarVistaPreviaDocumento();
+    }
+
+    function renderizarListaBienes() {
+      document.getElementById("listaBienes").innerHTML = bienesLista.length
+        ? bienesLista.map((b, i) => `<div style="background:#F8FBFD;border:1px solid #5DADE2;border-radius:8px;padding:8px;margin-bottom:6px;display:flex;justify-content:space-between;"><span>#${i+1} <strong>${b.codigo}</strong> - ${b.descripcion}</span><button type="button" class="btn btn-danger btn-sm" onclick="bienesLista.splice(${i},1);renderizarListaBienes();generarVistaPreviaDocumento();">✖</button></div>`).join("")
+        : `<div class="message info">Sin bienes agregados.</div>`;
+    }
+
+    function generarVistaPreviaDocumento() {
+      const tipo = document.getElementById("tipoDocumento").value;
+      document.getElementById("tituloDocumentoPreview").textContent = tipo === "TRANSFERENCIA" ? "ACTA DE TRANSFERENCIA" : "ORDEN DE SALIDA";
+      document.getElementById("previewFecha").textContent = document.getElementById("fechaDocumento").value || "--";
+      document.getElementById("previewCodigo").innerHTML = bienesLista.length
+        ? `<table><thead><tr><th>#</th><th>Código</th><th>Descripción</th><th>Serie</th></tr></thead><tbody>` + bienesLista.map((b, i) => `<tr><td>${i+1}</td><td>${b.codigo}</td><td>${b.descripcion}</td><td>${b.serie}</td></tr>`).join("") + `</tbody></table>`
+        : `<em>Agregue bienes con "+ Agregar".</em>`;
+      if (tipo === "TRANSFERENCIA") {
+        document.getElementById("previewEntrega").textContent = document.getElementById("personaDestinatariaTransferencia").value;
+        document.getElementById("previewRecibe").textContent = document.getElementById("oficinaDestinatariaTransferencia").value;
+        document.getElementById("previewArea").textContent = document.getElementById("referenciaTransferencia").value;
+        document.getElementById("previewMotivo").textContent = document.getElementById("correlativoTransferencia").value;
+        document.getElementById("previewObservaciones").textContent = document.getElementById("observacionesTransferencia").value;
+      } else {
+        document.getElementById("previewEntrega").textContent = document.getElementById("responsableEntrega").value;
+        document.getElementById("previewRecibe").textContent = document.getElementById("responsableRecibe").value;
+        document.getElementById("previewArea").textContent = document.getElementById("areaDestino").value;
+        document.getElementById("previewMotivo").textContent = document.getElementById("motivoDocumento").value;
+        document.getElementById("previewObservaciones").textContent = document.getElementById("observacionesDocumento").value;
+      }
+    }
+
+    async function generarDocumentoOficial() {
+      if (!bienesLista.length) { notificar("Agregue al menos un bien", "warning"); return; }
+      const tipo = document.getElementById("tipoDocumento").value;
+      const payload = {
+        tipo_documento: tipo,
+        fecha: document.getElementById("fechaDocumento").value,
+        destinatario: tipo === "TRANSFERENCIA" ? document.getElementById("personaDestinatariaTransferencia").value : document.getElementById("responsableEntrega").value,
+        dni: document.getElementById("responsableRecibe").value,
+        dependencia: tipo === "TRANSFERENCIA" ? document.getElementById("oficinaDestinatariaTransferencia").value : document.getElementById("areaDestino").value,
+        motivo: tipo === "TRANSFERENCIA" ? document.getElementById("correlativoTransferencia").value : document.getElementById("motivoDocumento").value,
+        referencia: document.getElementById("referenciaTransferencia").value,
+        observaciones: tipo === "TRANSFERENCIA" ? document.getElementById("observacionesTransferencia").value : document.getElementById("observacionesDocumento").value,
+        bienes: bienesLista
+      };
+      const res = await apiFetch("/api/documentos/generar", { method: "POST", body: JSON.stringify(payload) });
+      notificar(res.mensaje, "success");
+      document.getElementById("estadoGeneracionDoc").textContent = `✅ Generado (${res.numero})`;
+      if (res.wordUrl) {
+        const bWord = document.getElementById("btnDescargarWord");
+        bWord.style.display = "inline-flex";
+        bWord.onclick = () => window.open(res.wordUrl, "_blank");
+      }
+    }
+
+    function limpiarFormularioDocumento() { bienesLista = []; renderizarListaBienes(); generarVistaPreviaDocumento(); }
+
+    async function cargarMateriales() {
+      listaMaterialesModule = await apiFetch("/api/materiales");
+      renderTablaMateriales(listaMaterialesModule);
+      let activos = 0, bajo = 0, sinStock = 0, unidades = 0;
+      listaMaterialesModule.forEach(r => {
+        const s = Number(r[5]) || 0;
+        if (String(r[6]).toUpperCase() === "ACTIVO") activos++;
+        if (s === 0) sinStock++; else if (s <= 5) bajo++;
+        unidades += s;
+      });
+      document.getElementById("statTotal").textContent = listaMaterialesModule.length;
+      document.getElementById("statActivos").textContent = activos;
+      document.getElementById("statBajo").textContent = bajo;
+      document.getElementById("statSinStock").textContent = sinStock;
+      document.getElementById("statUnidades").textContent = unidades;
+    }
+
+    function renderTablaMateriales(data) {
+      document.getElementById("tablaMateriales").innerHTML = `<table><thead><tr><th>ID</th><th>Descripción</th><th>Marca</th><th>Modelo</th><th>Unidad</th><th>Stock</th><th>Estado</th><th>Doc</th><th>Acciones</th></tr></thead><tbody>` +
+        data.map(r => {
+          const s = Number(r[5]) || 0;
+          const badge = s === 0 ? "badge-danger" : s <= 5 ? "badge-warning" : "badge-success";
+          const links = String(r[9] || "").split(/\s*\|\s*/).filter(u => u.startsWith("http")).map(u => `<a href="${u}" target="_blank" class="btn btn-info btn-sm">📎</a>`).join(" ");
+          return `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td><span class="badge ${badge}">${s}</span></td><td>${r[6]}</td><td>${r[8]} ${links}</td><td><button type="button" class="btn btn-warning btn-sm" onclick="editarMaterial('${r[0]}')">✏️</button> <button type="button" class="btn btn-danger btn-sm" onclick="eliminarMaterial('${r[0]}')">🗑️</button></td></tr>`;
+        }).join("") + `</tbody></table>`;
+    }
+
+    function buscarMaterial() {
+      const q = document.getElementById("searchBox").value.toLowerCase().trim();
+      renderTablaMateriales(listaMaterialesModule.filter(r => r.some(c => String(c).toLowerCase().includes(q))));
+    }
+
+    function previsualizarFotoMaterial(ev) {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = e => { document.getElementById("previewFotoMaterial").innerHTML = `<img src="${e.target.result}" style="max-width:120px;border-radius:8px;">`; };
+      rd.readAsDataURL(f);
+    }
+
+    function abrirModalNuevoMaterial(nuevo = true) {
+      if (nuevo) { document.getElementById("formNuevoMaterial").reset(); window.idEditar = null; document.getElementById("previewFotoMaterial").innerHTML = ""; }
+      document.getElementById("modalNuevoMaterial").classList.add("active");
+    }
+
+    function editarMaterial(id) {
+      const m = listaMaterialesModule.find(r => r[0] === id);
+      if (!m) return;
+      document.getElementById("matDescripcion").value = m[1];
+      document.getElementById("matMarca").value = m[2];
+      document.getElementById("matModelo").value = m[3];
+      document.getElementById("matUnidad").value = m[4];
+      document.getElementById("matStock").value = m[5];
+      document.getElementById("matNombreDoc").value = m[8];
+      window.idEditar = id;
+      document.getElementById("modalNuevoMaterial").classList.add("active");
+    }
+
+    async function guardarNuevoMaterial(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btnGuardarNuevo"); btn.disabled = true;
+      try {
+        const fotoUrl = await subirArchivoSiExiste("matFoto");
+        const adjUrls = [];
+        for (const f of Array.from(document.getElementById("matAdjunto").files || [])) {
+          const fd = new FormData(); fd.append("file", f);
+          const up = await apiFetch("/api/upload", { method: "POST", body: fd });
+          if (up.url) adjUrls.push(up.url);
+        }
+        const payload = {
+          id: window.idEditar || null,
+          descripcion: document.getElementById("matDescripcion").value.trim(),
+          marca: document.getElementById("matMarca").value.trim(),
+          modelo: document.getElementById("matModelo").value.trim(),
+          unidad: document.getElementById("matUnidad").value,
+          stock: Number(document.getElementById("matStock").value) || 0,
+          documento: document.getElementById("matNombreDoc").value.trim()
+        };
+        if (fotoUrl) payload.foto_url = fotoUrl;
+        if (adjUrls.length) payload.adjuntos = adjUrls;
+        await apiFetch("/api/materiales", { method: "POST", body: JSON.stringify(payload) });
+        cerrarModal("modalNuevoMaterial"); cargarMateriales(); notificar("Material guardado", "success");
+      } finally { btn.disabled = false; }
+      return false;
+    }
+
+    async function eliminarMaterial(id) {
+      if (!confirm("¿Eliminar este material?")) return;
+      await apiFetch(`/api/materiales/${encodeURIComponent(id)}`, { method: "DELETE" });
+      cargarMateriales(); notificar("Material eliminado", "success");
+    }
+
+    function abrirModalMovimientoMaterial(tipo) {
+      tipoMovimientoMaterial = tipo;
+      document.getElementById("tituloMovimientoMaterial").textContent = tipo === "INGRESO" ? "📥 Registrar Ingreso" : "📤 Registrar Salida";
+      document.getElementById("movMaterial").innerHTML = `<option value="">-- Seleccione --</option>` + listaMaterialesModule.map(r => `<option value="${r[0]}">${r[1]} (Stock: ${r[5]})</option>`).join("");
+      document.getElementById("modalMovimientoMaterial").classList.add("active");
+    }
+
+    function mostrarStockActual() {
+      const m = listaMaterialesModule.find(r => r[0] === document.getElementById("movMaterial").value);
+      if (m) { document.getElementById("stockActualTexto").textContent = m[5]; document.getElementById("infoStock").style.display = "block"; }
+    }
+
+    async function guardarMovimientoMaterial(e) {
+      e.preventDefault();
+      await apiFetch("/api/movimientos-materiales", {
+        method: "POST",
+        body: JSON.stringify({
+          id_material: document.getElementById("movMaterial").value,
+          tipo: tipoMovimientoMaterial,
+          cantidad: Number(document.getElementById("movCantidad").value),
+          documento: document.getElementById("movDocumento").value.trim(),
+          observaciones: document.getElementById("movObservaciones").value.trim()
+        })
+      });
+      cerrarModal("modalMovimientoMaterial"); cargarMateriales(); notificar("Kardex actualizado", "success");
+      return false;
+    }
+
+    async function abrirModalHistorialMaterial() {
+      document.getElementById("filtroMaterialHistorial").innerHTML = `<option value="">TODOS</option>` + listaMaterialesModule.map(r => `<option value="${r[0]}">${r[1]}</option>`).join("");
+      document.getElementById("modalHistorialMaterial").classList.add("active");
+      cargarHistorialMaterial();
+    }
+
+    async function cargarHistorialMaterial() {
+      const tipo = document.getElementById("filtroTipoMaterial").value;
+      const idMat = document.getElementById("filtroMaterialHistorial").value;
+      const rows = await apiFetch(`/api/movimientos-materiales?id_material=${encodeURIComponent(idMat)}`);
+      const fil = rows.filter(r => !tipo || r[3] === tipo);
+      document.getElementById("tablaHistorialMaterial").innerHTML = `<table><thead><tr><th>ID</th><th>Material</th><th>Tipo</th><th>Cant.</th><th>Antes</th><th>Después</th><th>Doc</th></tr></thead><tbody>` +
+        fil.map(r => `<tr><td>${r[0]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td><td>${r[8]}</td></tr>`).join("") + `</tbody></table>`;
+    }
+
+    function exportarMaterialesCSVLocal() {
+      descargarCSV("Materiales_ORECOM.csv", "ID,Descripcion,Marca,Modelo,Unidad,Stock,Estado",
+        listaMaterialesModule.map(r => `"${r[0]}","${r[1]}","${r[2]}","${r[3]}","${r[4]}",${r[5]},"${r[6]}"`));
+    }
+
+    function cerrarModal(id) { document.getElementById(id).classList.remove("active"); }
+
+    function descargarPlantillaBienes() {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Código", "Descripción", "Serie", "Marca", "Grupo", "Modelo"], ["100001", "Laptop Dell", "SER001", "DELL", "COMPUTO", "Lat5520"]]), "Bienes");
+      XLSX.writeFile(wb, "Plantilla_Bienes_ORECOM.xlsx");
+    }
+
+    function leerExcelBienes() {
+      const f = document.getElementById("excelBienes").files?.[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = e => {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        registrosValidos = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i] || [];
+          if (r[0] && r[1]) registrosValidos.push({ codigo: String(r[0]).trim(), descripcion: String(r[1]).trim(), serie: String(r[2] || "S/S").trim(), marca: String(r[3] || "UNIDAD").trim(), grupo: String(r[4] || "GENERAL").trim(), modelo: String(r[5] || "").trim(), propietario: miEmail() });
+        }
+        document.getElementById("resultadoAnalisis").innerHTML = `<div class="message success">Válidos: <strong>${registrosValidos.length}</strong></div>`;
+        document.getElementById("btnImportarBienes").style.display = registrosValidos.length ? "inline-flex" : "none";
+      };
+      rd.readAsArrayBuffer(f);
+    }
+
+    async function importarBienes() {
+      const res = await apiFetch("/api/bienes/importar-masivo", { method: "POST", body: JSON.stringify({ bienes: registrosValidos }) });
+      notificar(`Insertados: ${res.insertados} | Duplicados: ${res.duplicados}`, "success");
+      loadDashboard();
+    }
+
+    function descargarPlantillaMateriales() {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["DESCRIPCION", "MARCA", "MODELO", "UNIDAD", "STOCK_INICIAL"], ["Cable UTP Cat 6", "Furukawa", "CAT6", "ROLLO", 20]]), "Materiales");
+      XLSX.writeFile(wb, "Plantilla_Materiales_ORECOM.xlsx");
+    }
+
+    function leerExcelMateriales() {
+      const f = document.getElementById("excelMateriales").files?.[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = e => {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        registrosValidosMateriales = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i] || [];
+          if (r[0]) registrosValidosMateriales.push({ descripcion: String(r[0]).trim(), marca: String(r[1] || "").trim(), modelo: String(r[2] || "").trim(), unidad: String(r[3] || "UNIDAD").trim(), stock: Number(r[4]) || 0 });
+        }
+        document.getElementById("resultadoAnalisisMateriales").innerHTML = `<div class="message success">Válidos: <strong>${registrosValidosMateriales.length}</strong></div>`;
+        document.getElementById("btnImportarMateriales").style.display = registrosValidosMateriales.length ? "inline-flex" : "none";
+      };
+      rd.readAsArrayBuffer(f);
+    }
+
+    async function importarMateriales() {
+      const res = await apiFetch("/api/materiales/importar-masivo", { method: "POST", body: JSON.stringify({ materiales: registrosValidosMateriales }) });
+      notificar(`Materiales insertados: ${res.insertados}`, "success");
+      cargarMateriales();
+    }
+
+    function limpiarTodosFormularios() { limpiarFormProducto(); limpiarFormMovimiento(); limpiarBusqueda(); limpiarFormularioDocumento(); notificar("Formularios limpiados", "info"); }
+  </script>
+</body>
+</html>
+
+
