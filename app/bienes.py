@@ -474,88 +474,62 @@ def registrar_movimiento_bien(data: MovimientoBienCreate, db: Session = Depends(
     return {"ok": True, "mensaje": f"✅ Movimiento {tipo} registrado para {bien.codigo}", "estado_bien": bien.estado}
 
 
-
 @router.get("/api/bienes/busqueda-global")
 def busqueda_global_bienes(q: str = "", db: Session = Depends(get_db)):
     termino = (q or "").strip()
     if len(termino) < 2:
         return {"resultados": []}
-
     patron = f"%{termino}%"
     resultados = []
-    codigos_en_inventario = set()
-    barras_en_inventario = set()
+    codigos_inv = set()
+    barras_inv = set()
 
-    # 1. Buscar en Inventario (tabla Bienes / Producto)
-    bienes_inv = (
-        db.query(Bien)
-        .filter(
-            or_(
-                Bien.codigo.ilike(patron),
-                Bien.codigo_barras.ilike(patron),
-                Bien.nombre.ilike(patron),
-                Bien.serie.ilike(patron),
-                Bien.modelo.ilike(patron),
-            )
-        )
-        .limit(50)
-        .all()
-    )
-
-    for b in bienes_inv:
+    for b in db.query(Bien).filter(or_(
+        Bien.codigo.ilike(patron),
+        Bien.codigo_barras.ilike(patron),
+        Bien.nombre.ilike(patron),
+        Bien.serie.ilike(patron),
+        Bien.modelo.ilike(patron),
+        Bien.unidad.ilike(patron),
+        Bien.grupo.ilike(patron),
+    )).limit(50).all():
         cod = (b.codigo or "").strip().upper()
         bar = (b.codigo_barras or "").strip()
-        if cod:
-            codigos_en_inventario.add(cod)
-        if bar:
-            barras_en_inventario.add(bar)
+        if cod: codigos_inv.add(cod)
+        if bar: barras_inv.add(bar)
         resultados.append({
             "en_inventario": True,
-            "origen": "INVENTARIO",
-            "estado": b.estado or "ACTIVO",
             "codigo": cod,
             "codigo_barras": bar,
             "nombre": b.nombre or "",
             "serie": b.serie or "",
-            "modelo": b.modelo or "",
-            "unidad": b.unidad or "",
-            "grupo": b.grupo or "",
-            "usuario": b.usuario or "",
+            "marca": b.unidad or b.modelo or "",
+            "ubicacion": b.grupo or "",
+            "estado": b.estado or "ACTIVO",
+            "ficha": getattr(b, "foto_url", None) or getattr(b, "documento_url", None) or ""
         })
 
-    # 2. Buscar en BaseMatriz
-    base_items = (
-        db.query(BaseMatriz)
-        .filter(
-            or_(
-                BaseMatriz.codigo.ilike(patron),
-                BaseMatriz.codigo_barras.ilike(patron),
-                BaseMatriz.nombre.ilike(patron),
-                BaseMatriz.serie.ilike(patron),
-                BaseMatriz.modelo.ilike(patron),
-            )
-        )
-        .limit(50)
-        .all()
-    )
-
-    for m in base_items:
+    for m in db.query(BaseMatriz).filter(or_(
+        BaseMatriz.codigo.ilike(patron),
+        BaseMatriz.codigo_barras.ilike(patron),
+        BaseMatriz.nombre.ilike(patron),
+        BaseMatriz.serie.ilike(patron),
+        BaseMatriz.modelo.ilike(patron),
+    )).limit(50).all():
         cod = (m.codigo or "").strip().upper()
         bar = (m.codigo_barras or "").strip()
-        if (cod and cod in codigos_en_inventario) or (bar and bar in barras_en_inventario):
+        if (cod and cod in codigos_inv) or (bar and bar in barras_inv):
             continue
         resultados.append({
             "en_inventario": False,
-            "origen": "BASE_MATRIZ",
-            "estado": "NO REGISTRADO EN INVENTARIO",
             "codigo": cod,
             "codigo_barras": bar,
             "nombre": m.nombre or "",
             "serie": m.serie or "",
-            "modelo": m.modelo or "",
-            "unidad": getattr(m, "unidad", "") or "",
-            "grupo": getattr(m, "grupo", "") or "",
-            "usuario": "",
+            "marca": getattr(m, "unidad", "") or m.modelo or "",
+            "ubicacion": getattr(m, "grupo", "") or "BASE MATRIZ",
+            "estado": "NO EN INVENTARIO (BASE MATRIZ)",
+            "ficha": ""
         })
 
     return {"resultados": resultados[:60]}

@@ -1584,6 +1584,83 @@ table thead th {
     min-width: 100%;
   }
 </style>
+<script id="orecom-busqueda-global">
+  window._timerBusquedaGlobal = null;
+
+  function buscarEnTiempoReal() {
+    clearTimeout(window._timerBusquedaGlobal);
+    window._timerBusquedaGlobal = setTimeout(() => {
+      buscarProducto(true);
+    }, 250);
+  }
+
+  async function buscarProducto(silenciosoSiCorto = false) {
+    const input = document.getElementById("buscarTexto");
+    const cont = document.getElementById("resultadosBusqueda");
+    if (!input || !cont) return;
+
+    const q = (input.value || "").trim();
+    if (q.length < 2) {
+      if (!silenciosoSiCorto) {
+        cont.innerHTML = `<div class="message info">Escriba al menos 2 caracteres (c?digo, barras, serie o descripci?n).</div>`;
+      } else {
+        cont.innerHTML = "";
+      }
+      return;
+    }
+
+    cont.innerHTML = `<div class="message info">?? Buscando en Inventario y BaseMatriz...</div>`;
+
+    try {
+      const data = await apiFetch(`/api/bienes/busqueda-global?q=${encodeURIComponent(q)}`);
+      const rows = data.resultados || [];
+      if (!rows.length) {
+        cont.innerHTML = `<div class="message warning">No se encontraron registros en Inventario ni en BaseMatriz para "<strong>${q}</strong>".</div>`;
+        return;
+      }
+
+      const cuerpo = rows.map(r => {
+        const estadoBadge = r.en_inventario
+          ? `<span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:10px;font-weight:600;font-size:12px;">? EN INVENTARIO (${r.estado || "ACTIVO"})</span>`
+          : `<span style="background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:10px;font-weight:600;font-size:12px;">?? NO EN INVENTARIO (BASE MATRIZ)</span>`;
+
+        const codigoMostrar = r.codigo || r.codigo_barras || "-";
+        const fichaBtn = r.en_inventario && r.codigo
+          ? `<button type="button" class="btn btn-primary btn-sm" onclick="verFichaBien('${String(r.codigo).replace(/'/g, "")}')">??</button>`
+          : `<span style="color:#64748b;font-size:12px;">Solo matriz</span>`;
+
+        return `<tr>
+          <td><strong>${codigoMostrar}</strong>${r.codigo_barras ? `<br><small style="color:#64748b;">CB: ${r.codigo_barras}</small>` : ""}</td>
+          <td>${r.nombre || "-"}</td>
+          <td>${r.serie || "-"}</td>
+          <td>${r.marca || "-"}</td>
+          <td>${r.ubicacion || "-"}</td>
+          <td>${estadoBadge}</td>
+          <td>${fichaBtn}</td>
+        </tr>`;
+      }).join("");
+
+      cont.innerHTML = `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>C?digo</th>
+              <th>Descripci?n</th>
+              <th>Serie</th>
+              <th>Marca</th>
+              <th>Ubicaci?n</th>
+              <th>Estado</th>
+              <th>Ficha</th>
+            </tr>
+          </thead>
+          <tbody>${cuerpo}</tbody>
+        </table>
+      `;
+    } catch (err) {
+      cont.innerHTML = `<div class="message error">? Error al buscar: ${err.message}</div>`;
+    }
+  }
+</script>
 </body>
 </html>
 
