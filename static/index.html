@@ -2115,13 +2115,77 @@ table thead th {
   };
 </script>
 <script id="orecom-vista-previa-real">
+  function obtenerBienesActualesDoc() {
+    if (Array.isArray(window.bienesLista) && window.bienesLista.length > 0) return window.bienesLista;
+    try {
+      if (typeof bienesLista !== "undefined" && Array.isArray(bienesLista) && bienesLista.length > 0) {
+        window.bienesLista = bienesLista;
+        return bienesLista;
+      }
+    } catch (_) {}
+
+    // Respaldo: leer los ?tems pintados en #listaBienes si el arreglo no est? expuesto
+    const contLista = document.getElementById("listaBienes");
+    if (contLista) {
+      const filas = Array.from(contLista.querySelectorAll("div")).filter(d => d.textContent && d.textContent.includes("#"));
+      if (filas.length > 0) {
+        return filas.map((el, idx) => {
+          const texto = (el.querySelector("div")?.textContent || el.textContent || "").replace(/?/g, "").trim();
+          const partes = texto.split(" - ");
+          const codPart = (partes[0] || "").replace(/^#\d+\s*[?-]?\s*/, "").trim();
+          const descPart = partes.slice(1).join(" - ").replace(/\([^)]*\)\s*$/, "").trim();
+          return {
+            codigo: codPart,
+            descripcion: descPart || texto,
+            unidad: "",
+            modelo: "",
+            serie: "",
+            estado: ""
+          };
+        });
+      }
+    }
+    return [];
+  }
+
+  // Envolver agregarBienALista y eliminarBien para mantener window.bienesLista sincronizado y refrescar la vista previa
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof window.agregarBienALista === "function" && !window._envueltoAgregarBien) {
+        const origAdd = window.agregarBienALista;
+        window.agregarBienALista = function(...args) {
+          const res = origAdd.apply(this, args);
+          try {
+            if (typeof bienesLista !== "undefined") window.bienesLista = bienesLista;
+          } catch (_) {}
+          if (typeof window.generarVistaPreviaDocumento === "function") window.generarVistaPreviaDocumento();
+          return res;
+        };
+        window._envueltoAgregarBien = true;
+      }
+      if (typeof window.eliminarBien === "function" && !window._envueltoEliminarBien) {
+        const origDel = window.eliminarBien;
+        window.eliminarBien = function(...args) {
+          const res = origDel.apply(this, args);
+          try {
+            if (typeof bienesLista !== "undefined") window.bienesLista = bienesLista;
+          } catch (_) {}
+          if (typeof window.generarVistaPreviaDocumento === "function") window.generarVistaPreviaDocumento();
+          return res;
+        };
+        window._envueltoEliminarBien = true;
+      }
+      if (typeof window.generarVistaPreviaDocumento === "function") window.generarVistaPreviaDocumento();
+    }, 350);
+  });
+
   window.generarVistaPreviaDocumento = function() {
     const cont = document.getElementById("vistaPreviaDocumento");
     if (!cont) return;
 
     const tipo = (document.getElementById("tipoDocumento")?.value || "ORDEN_SALIDA").toUpperCase();
     const fecha = document.getElementById("fechaDocumento")?.value || new Date().toISOString().slice(0, 10);
-    const items = Array.isArray(window.bienesLista) ? window.bienesLista : [];
+    const items = obtenerBienesActualesDoc();
 
     const filasBienes = items.length
       ? items.map((b, i) => `
@@ -2149,11 +2213,11 @@ table thead th {
         <div style="font-family:Arial,sans-serif;font-size:11px;color:#0f172a;border:1px solid #94a3b8;padding:12px;background:#fff;">
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e293b;padding-bottom:6px;margin-bottom:8px;">
             <div>
-              <div style="font-weight:700;font-size:11px;color:#1e3a8a;">MINISTERIO P?BLICO - ORECOM</div>
+              <div style="font-weight:700;font-size:11px;color:#1e3a8a;">MINISTERIO PÚBLICO - ORECOM</div>
               <div style="font-size:10px;color:#475569;">FORMATO OFICIAL DE TRANSFERENCIA</div>
             </div>
             <div style="text-align:right;font-weight:700;font-size:12px;">
-              ACTA DE TRANSFERENCIA<br><span style="color:#b91c1c;">N? ${corr}</span>
+              ACTA DE TRANSFERENCIA<br><span style="color:#b91c1c;">N° ${corr}</span>
             </div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:8px;background:#f8fafc;padding:6px;border:1px solid #e2e8f0;">
@@ -2165,14 +2229,14 @@ table thead th {
           <table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:8px;">
             <thead>
               <tr style="background:#e2e8f0;">
-                <th style="border:1px solid #475569;padding:4px;">?tem</th>
-                <th style="border:1px solid #475569;padding:4px;">C?digo</th>
-                <th style="border:1px solid #475569;padding:4px;">Descripci?n</th>
+                <th style="border:1px solid #475569;padding:4px;">ÍTEM</th>
+                <th style="border:1px solid #475569;padding:4px;">CÓDIGO</th>
+                <th style="border:1px solid #475569;padding:4px;">DESCRIPCIÓN</th>
                 <th style="border:1px solid #475569;padding:4px;">U.M.</th>
-                <th style="border:1px solid #475569;padding:4px;">Marca</th>
-                <th style="border:1px solid #475569;padding:4px;">Modelo</th>
-                <th style="border:1px solid #475569;padding:4px;">Serie</th>
-                <th style="border:1px solid #475569;padding:4px;">Estado</th>
+                <th style="border:1px solid #475569;padding:4px;">MARCA</th>
+                <th style="border:1px solid #475569;padding:4px;">MODELO</th>
+                <th style="border:1px solid #475569;padding:4px;">SERIE</th>
+                <th style="border:1px solid #475569;padding:4px;">ESTADO</th>
               </tr>
             </thead>
             <tbody>${filasBienes}</tbody>
@@ -2195,7 +2259,7 @@ table thead th {
         <div style="font-family:Arial,sans-serif;font-size:11px;color:#0f172a;border:1px solid #94a3b8;padding:12px;background:#fff;">
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e293b;padding-bottom:6px;margin-bottom:8px;">
             <div>
-              <div style="font-weight:700;font-size:11px;color:#1e3a8a;">MINISTERIO P?BLICO - ORECOM</div>
+              <div style="font-weight:700;font-size:11px;color:#1e3a8a;">MINISTERIO PÚBLICO - ORECOM</div>
               <div style="font-size:10px;color:#475569;">FORMATO OFICIAL DE ORDEN DE SALIDA</div>
             </div>
             <div style="text-align:right;font-weight:700;font-size:12px;">
@@ -2211,14 +2275,14 @@ table thead th {
           <table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:8px;">
             <thead>
               <tr style="background:#e2e8f0;">
-                <th style="border:1px solid #475569;padding:4px;">?tem</th>
-                <th style="border:1px solid #475569;padding:4px;">C?digo</th>
-                <th style="border:1px solid #475569;padding:4px;">Descripci?n</th>
+                <th style="border:1px solid #475569;padding:4px;">ÍTEM</th>
+                <th style="border:1px solid #475569;padding:4px;">CÓDIGO</th>
+                <th style="border:1px solid #475569;padding:4px;">DESCRIPCIÓN</th>
                 <th style="border:1px solid #475569;padding:4px;">U.M.</th>
-                <th style="border:1px solid #475569;padding:4px;">Marca</th>
-                <th style="border:1px solid #475569;padding:4px;">Modelo</th>
-                <th style="border:1px solid #475569;padding:4px;">Serie</th>
-                <th style="border:1px solid #475569;padding:4px;">Estado</th>
+                <th style="border:1px solid #475569;padding:4px;">MARCA</th>
+                <th style="border:1px solid #475569;padding:4px;">MODELO</th>
+                <th style="border:1px solid #475569;padding:4px;">SERIE</th>
+                <th style="border:1px solid #475569;padding:4px;">ESTADO</th>
               </tr>
             </thead>
             <tbody>${filasBienes}</tbody>
@@ -2226,27 +2290,12 @@ table thead th {
           <div style="font-size:10px;margin-bottom:18px;"><strong>Observaciones:</strong> ${obs}</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;text-align:center;font-size:10px;padding-top:14px;">
             <div style="border-top:1px solid #334155;padding-top:3px;">RESPONSABLE DEL TRASLADO<br>DNI: ${dni || "________"}</div>
-            <div style="border-top:1px solid #334155;padding-top:3px;">CONFORMIDAD / RECEPCI?N<br>${area || "DEPENDENCIA"}</div>
+            <div style="border-top:1px solid #334155;padding-top:3px;">CONFORMIDAD / RECEPCIÓN<br>${area || "DEPENDENCIA"}</div>
           </div>
         </div>
       `;
     }
   };
-
-  document.addEventListener("DOMContentLoaded", () => {
-    setTimeout(() => {
-      if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
-      ["tipoDocumento","fechaDocumento","responsableEntrega","responsableRecibe","areaDestino","motivoDocumento","observacionesDocumento",
-       "correlativoTransferencia","personaDestinatariaTransferencia","oficinaDestinatariaTransferencia","referenciaTransferencia","observacionesTransferencia"]
-        .forEach(id => {
-          const el = document.getElementById(id);
-          if (el) {
-            el.addEventListener("input", generarVistaPreviaDocumento);
-            el.addEventListener("change", generarVistaPreviaDocumento);
-          }
-        });
-    }, 300);
-  });
 </script>
 </body>
 </html>
