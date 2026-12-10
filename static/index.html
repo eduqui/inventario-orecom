@@ -129,6 +129,95 @@ table thead th {
   z-index: 2;
 }
 </style>
+<style id="orecom-doc-compact">
+  #documentos .content-header {
+    padding: 10px 22px !important;
+  }
+  #documentos .content-header h2 {
+    font-size: 1.15rem !important;
+  }
+  #documentos .content-body {
+    padding: 12px 18px !important;
+  }
+  #documentos .documentos-layout {
+    display: grid !important;
+    grid-template-columns: 1.25fr 0.95fr !important;
+    gap: 14px !important;
+    align-items: start !important;
+  }
+  #documentos .card {
+    max-height: none !important;
+    overflow: visible !important;
+    margin-bottom: 10px !important;
+  }
+  #documentos .card-header {
+    padding: 8px 14px !important;
+    font-size: 0.9rem !important;
+  }
+  #documentos .card-body {
+    padding: 12px 14px !important;
+  }
+  #documentos .section-divider {
+    margin-bottom: 10px !important;
+  }
+  #documentos .section-divider h3 {
+    font-size: 0.9rem !important;
+    padding-bottom: 4px !important;
+    margin-bottom: 8px !important;
+  }
+  #documentos .form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px 10px !important;
+    margin-bottom: 8px !important;
+  }
+  #documentos .form-group {
+    margin-bottom: 6px !important;
+  }
+  #documentos .form-group label {
+    font-size: 0.78rem !important;
+    margin-bottom: 3px !important;
+  }
+  #documentos input,
+  #documentos select,
+  #documentos textarea {
+    padding: 6px 9px !important;
+    font-size: 0.84rem !important;
+    border-radius: 6px !important;
+  }
+  #documentos textarea {
+    min-height: 34px !important;
+    height: 34px !important;
+  }
+  #documentos .bien-info {
+    padding: 7px 10px !important;
+    font-size: 0.8rem !important;
+    margin-top: 6px !important;
+  }
+  #documentos .actions {
+    margin: 8px 0 0 0 !important;
+  }
+  #documentos .btn {
+    padding: 7px 12px !important;
+    font-size: 0.82rem !important;
+  }
+  #documentos #vistaPreviaDocumento {
+    min-height: 360px !important;
+    max-height: 56vh !important;
+    padding: 18px !important;
+    font-size: 12px !important;
+  }
+  #documentos .download-bar {
+    padding: 10px 14px !important;
+  }
+  @media (max-width: 1024px) {
+    #documentos .documentos-layout {
+      grid-template-columns: 1fr !important;
+    }
+    #documentos .form-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+  }
+</style>
 </head>
 <body>
   <div id="toastContainer"></div>
@@ -1819,6 +1908,130 @@ table thead th {
   } else {
     setTimeout(montarBotonEscanerBuscador, 250);
   }
+</script>
+<script id="orecom-doc-upgrade">
+  window._personalOrecomMap = {};
+
+  function normalizarCodigoVinculado(codPat, codBar) {
+    const p = String(codPat || "").trim().toUpperCase();
+    const bRaw = String(codBar || "").replace(/\.0$/, "").trim();
+    const b = /^\d+$/.test(bRaw) ? bRaw.padStart(7, "0").slice(-7) : bRaw;
+    if (p && b && p !== b) return `${p} - ${b}`;
+    return p || b;
+  }
+
+  async function cargarPersonalYDni() {
+    try {
+      const data = await apiFetch("/api/personal", { method: "GET" });
+      const lista = data.personal || [];
+      let dl = document.getElementById("listaPersonal");
+      if (!dl) {
+        dl = document.createElement("datalist");
+        dl.id = "listaPersonal";
+        document.body.appendChild(dl);
+      }
+      dl.innerHTML = "";
+      window._personalOrecomMap = {};
+
+      lista.forEach(item => {
+        const nom = (item.nombre || "").trim();
+        if (!nom) return;
+        window._personalOrecomMap[nom.toLowerCase()] = item;
+        const opt = document.createElement("option");
+        opt.value = nom;
+        if (item.dni) opt.label = `DNI: ${item.dni}`;
+        dl.appendChild(opt);
+      });
+
+      const inpResp = document.getElementById("responsableEntrega");
+      if (inpResp) {
+        inpResp.setAttribute("list", "listaPersonal");
+        inpResp.setAttribute("autocomplete", "off");
+        inpResp.placeholder = "Seleccione o escriba empleado...";
+        const syncDni = () => {
+          const val = (inpResp.value || "").trim().toLowerCase();
+          const hit = window._personalOrecomMap[val] ||
+            Object.values(window._personalOrecomMap).find(x => x.nombre.toLowerCase().includes(val) && val.length >= 4);
+          if (hit) {
+            const dniEl = document.getElementById("responsableRecibe");
+            const areaEl = document.getElementById("areaDestino");
+            if (dniEl && hit.dni) dniEl.value = hit.dni;
+            if (areaEl && !areaEl.value && hit.area) areaEl.value = hit.area;
+            if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
+          }
+        };
+        inpResp.addEventListener("change", syncDni);
+        inpResp.addEventListener("input", syncDni);
+      }
+    } catch (e) {
+      console.warn("No se pudo cargar personal:", e);
+    }
+  }
+
+  window.buscarBienDocumento = async function() {
+    const inputCod = document.getElementById("codigoDocumento");
+    const panel = document.getElementById("bienEncontrado");
+    const raw = (inputCod ? inputCod.value : "").trim();
+    const consulta = raw.includes(" - ") ? raw.split(" - ")[0].trim() : raw;
+
+    if (!consulta || consulta.length < 2) {
+      if (panel) { panel.style.display = "none"; panel.innerHTML = ""; }
+      return;
+    }
+
+    try {
+      const data = await apiFetch(`/api/bienes/busqueda-global?q=${encodeURIComponent(consulta)}`, { method: "GET" });
+      const rows = data.resultados || [];
+      if (!rows.length) {
+        document.getElementById("docCodigo").value = consulta.toUpperCase();
+        if (panel) {
+          panel.style.display = "block";
+          panel.innerHTML = `?? C?digo no encontrado en Inventario ni BaseMatriz. Complete manualmente y pulse <strong>+ Agregar</strong>.`;
+        }
+        return;
+      }
+
+      const exacto = rows.find(r =>
+        String(r.codigo || "").toUpperCase() === consulta.toUpperCase() ||
+        String(r.codigo_barras || "").replace(/^0+/, "") === consulta.replace(/^0+/, "")
+      ) || rows[0];
+
+      const codVinculado = normalizarCodigoVinculado(exacto.codigo, exacto.codigo_barras);
+      document.getElementById("docCodigo").value = codVinculado;
+      if (inputCod && codVinculado) inputCod.value = codVinculado;
+      if (document.getElementById("docDescripcion")) document.getElementById("docDescripcion").value = exacto.nombre || "";
+      if (document.getElementById("docSerie")) document.getElementById("docSerie").value = exacto.serie || "";
+      if (document.getElementById("docUnidad")) document.getElementById("docUnidad").value = exacto.marca || "";
+      if (document.getElementById("docModelo") && exacto.modelo) document.getElementById("docModelo").value = exacto.modelo || "";
+
+      if (panel) {
+        panel.style.display = "block";
+        const origen = exacto.en_inventario ? "Inventario" : "BaseMatriz";
+        panel.innerHTML = `? <strong>${origen}:</strong> ${exacto.nombre} | C?digo: <strong>${codVinculado}</strong> | Serie: <strong>${exacto.serie || "S/S"}</strong>`;
+      }
+    } catch (err) {
+      if (panel) {
+        panel.style.display = "block";
+        panel.innerHTML = `? Error al buscar bien: ${err.message}`;
+      }
+    }
+  };
+
+  const _origAgregarBien = window.agregarBienALista;
+  window.agregarBienALista = function() {
+    const inp = document.getElementById("codigoDocumento");
+    const hid = document.getElementById("docCodigo");
+    if (hid && hid.value && hid.value.includes(" - ") && inp) {
+      inp.value = hid.value;
+    }
+    if (typeof _origAgregarBien === "function") {
+      _origAgregarBien();
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(cargarPersonalYDni, 450);
+  });
 </script>
 </body>
 </html>
