@@ -79,6 +79,7 @@ def busqueda_global_bienes(q: str = "", db: Session = Depends(get_db)):
 # === ORECOM PERSONAL & DOC HELPER ===
 @app.get("/api/personal")
 def listar_personal_orecom(db: Session = Depends(get_db)):
+    from pathlib import Path
     import openpyxl
     from app.core import Usuario
     lista = []
