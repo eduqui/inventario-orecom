@@ -1612,7 +1612,7 @@ table thead th {
     cont.innerHTML = `<div class="message info">?? Buscando en Inventario y BaseMatriz...</div>`;
 
     try {
-      const data = await apiFetch(`/api/bienes/busqueda-global?q=${encodeURIComponent(q)}`);
+      const data = await apiFetch(`/api/bienes/busqueda-global?q=${encodeURIComponent(q)}`, { method: "GET" });
       const rows = data.resultados || [];
       if (!rows.length) {
         cont.innerHTML = `<div class="message warning">No se encontraron registros en Inventario ni en BaseMatriz para "<strong>${q}</strong>".</div>`;
