@@ -1553,8 +1553,40 @@ table thead th {
 
     function limpiarTodosFormularios() { limpiarFormProducto(); limpiarFormMovimiento(); limpiarBusqueda(); limpiarFormularioDocumento(); notificar("Formularios limpiados", "info"); }
   </script>
+<style id="orecom-scroll-fix">
+  html, body {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: auto !important;
+  }
+  body > div,
+  .app-layout,
+  .layout,
+  .main-content,
+  .content,
+  main,
+  section {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  .table-wrap,
+  .table-wrapper,
+  .table-container,
+  .table-responsive,
+  .card {
+    max-height: 75vh !important;
+    overflow: auto !important;
+  }
+  table {
+    width: max-content;
+    min-width: 100%;
+  }
+</style>
 </body>
 </html>
+
 
 
 
