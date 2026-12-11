@@ -1812,7 +1812,7 @@ table thead th {
     modal.innerHTML = `
       <div style="background:#fff;border-radius:12px;max-width:440px;width:100%;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,.35);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <strong>?? Escanear c?digo de barras</strong>
+          <strong>&#128269; Escanear c?digo de barras</strong>
           <button type="button" id="btnCerrarEscanerBusc" style="border:none;background:#e2e8f0;color:#0f172a;border-radius:6px;padding:4px 10px;cursor:pointer;">? Cerrar</button>
         </div>
         <video id="videoEscanerBusc" autoplay playsinline muted style="width:100%;max-height:290px;background:#000;border-radius:8px;object-fit:cover;"></video>
@@ -1896,7 +1896,7 @@ table thead th {
     btn.type = "button";
     btn.id = "btnEscanearBuscador";
     btn.className = "btn btn-secondary";
-    btn.textContent = "?? Escanear";
+    btn.textContent = "&#128269; Escanear";
     btn.style.marginLeft = "6px";
     btn.onclick = abrirEscanerBuscador;
 
@@ -2542,6 +2542,302 @@ table thead th {
       }
       ordenarColumnasMateriales();
     }, 400);
+  });
+</script>
+<script id="orecom-busqueda-lote-accion">
+  window._loteBusquedaItems = window._loteBusquedaItems || [];
+  window._ultimosResultadosBusqueda = window._ultimosResultadosBusqueda || [];
+
+  function asegurarPanelesBusqueda() {
+    const btnBuscar = Array.from(document.querySelectorAll("button")).find(b =>
+      /buscar/i.test((b.textContent || "").trim()) && b.closest(".card")
+    );
+    const cardBusqueda = btnBuscar ? btnBuscar.closest(".card") : null;
+    if (!cardBusqueda || !cardBusqueda.parentNode) return null;
+
+    let panelSup = document.getElementById("panelResultadosBusquedaLote");
+    if (!panelSup) {
+      panelSup = document.createElement("div");
+      panelSup.id = "panelResultadosBusquedaLote";
+      panelSup.className = "card";
+      panelSup.style.marginTop = "16px";
+      panelSup.innerHTML = `
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span>&#128203; Bienes Encontrados ? Elige acci\u00f3n o d\u00e9jalo solo en consulta</span>
+          <span id="contadorResultadosBusqueda" class="badge badge-info">0 encontrados</span>
+        </div>
+        <div class="card-body" id="cuerpoResultadosBusquedaLote">
+          <div class="message warning">Busca o escanea un c\u00f3digo, serie o descripci\u00f3n para listar bienes y decidir si agregarlos a tu inventario, enviarlos a salida/transferencia/baja o dejarlos solo en consulta.</div>
+        </div>
+      `;
+      cardBusqueda.parentNode.insertBefore(panelSup, cardBusqueda.nextSibling);
+    }
+
+    let panelInf = document.getElementById("panelBandejaLoteBusqueda");
+    if (!panelInf) {
+      panelInf = document.createElement("div");
+      panelInf.id = "panelBandejaLoteBusqueda";
+      panelInf.className = "card";
+      panelInf.style.marginTop = "16px";
+      panelInf.innerHTML = `
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <span>&#128230; Lote Seleccionado (Orden de Salida / Transferencia / Baja)</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label for="tipoAccionLote" style="font-size:0.85rem;font-weight:600;margin:0;">Acci\u00f3n:</label>
+            <select id="tipoAccionLote" class="form-control" style="width:auto;min-width:170px;padding:4px 8px;">
+              <option value="SALIDA">Orden de Salida (SALIDA)</option>
+              <option value="TRANSFERENCIA">Transferencia (TRANSFERENCIA)</option>
+              <option value="BAJA">Poner en Baja (BAJA)</option>
+            </select>
+            <input type="text" id="destinoTransferenciaLote" class="form-control" placeholder="Nuevo propietario / destino (transferencia)" style="width:240px;padding:4px 8px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="aplicarLoteBusqueda()">&#9989; Aplicar Lote</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarLoteBusqueda()">Limpiar</button>
+          </div>
+        </div>
+        <div class="card-body" id="cuerpoBandejaLoteBusqueda">
+          <div style="color:#64748b;font-size:0.9rem;">A\u00fan no agregaste bienes a este lote. Usa los botones de cada resultado de arriba.</div>
+        </div>
+      `;
+      panelSup.parentNode.insertBefore(panelInf, panelSup.nextSibling);
+    }
+
+    return { panelSup, panelInf };
+  }
+
+  function extraerListaResultados(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.resultados)) return data.resultados;
+    if (data && Array.isArray(data.items)) return data.items;
+    if (data && Array.isArray(data.bienes)) return data.bienes;
+    if (data && data.encontrado) return [data];
+    return [];
+  }
+
+  function renderizarCuadroResultadosBusqueda(data) {
+    const paneles = asegurarPanelesBusqueda();
+    if (!paneles) return;
+
+    const lista = extraerListaResultados(data);
+    window._ultimosResultadosBusqueda = lista;
+    const badge = document.getElementById("contadorResultadosBusqueda");
+    const cuerpo = document.getElementById("cuerpoResultadosBusquedaLote");
+    if (badge) badge.textContent = `${lista.length} encontrado${lista.length === 1 ? "" : "s"}`;
+    if (!cuerpo) return;
+
+    if (!lista.length) {
+      cuerpo.innerHTML = `<div class="message warning">No se encontraron bienes con ese criterio.</div>`;
+      return;
+    }
+
+    cuerpo.innerHTML = `
+      <div class="table-container-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>C\u00d3DIGO</th>
+              <th>DESCRIPCI\u00d3N</th>
+              <th>SERIE</th>
+              <th>MARCA / UBIC.</th>
+              <th>ESTADO / PROPIETARIO</th>
+              <th>\u00bfQU\u00c9 DESEAS HACER?</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lista.map((item, idx) => {
+              const cod = String(item.codigo || item.id || "").trim();
+              const nom = String(item.nombre || item.descripcion || "\u2014").trim();
+              const ser = String(item.serie || "\u2014").trim();
+              const marcaUbi = [item.marca || item.unidad || "", item.ubicacion || item.grupo || ""].filter(Boolean).join(" / ") || "\u2014";
+              const est = String(item.estado || (item.en_inventario === false ? "MATRIZ / CAT\u00c1LOGO" : "ACTIVO")).trim();
+              const propRaw = String(item.propietario || item.usuario || "").trim();
+              const propCorto = propRaw ? (propRaw.includes("@") ? propRaw.split("@")[0] : propRaw) : "";
+              return `
+                <tr>
+                  <td><strong>${cod || "\u2014"}</strong></td>
+                  <td>${nom}</td>
+                  <td>${ser}</td>
+                  <td>${marcaUbi}</td>
+                  <td>
+                    <span class="badge badge-info">${est}</span>
+                    ${propCorto ? `<div style="font-size:0.78rem;color:#475569;margin-top:2px;">&#128100; ${propCorto}</div>` : ""}
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-success btn-sm" onclick="agregarBienAMiInventarioDesdeBusqueda(${idx})" title="Agregar o asignar a mi inventario">+ Mi Inventario</button>
+                    <button type="button" class="btn btn-warning btn-sm" onclick="agregarBienALoteBusqueda(${idx})" title="Agregar al lote para Salida, Transferencia o Baja">+ A Lote</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="dejarSoloConsultaBusqueda(${idx})" title="Solo consulta (sin cambios)">Solo Consulta</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function dejarSoloConsultaBusqueda(idx) {
+    const item = (window._ultimosResultadosBusqueda || [])[idx];
+    if (!item) return;
+    const cod = item.codigo || "Bien";
+    if (typeof notificar === "function") {
+      notificar(`${cod} dejado solo en consulta (sin modificar inventario ni lote)`, "info");
+    }
+  }
+
+  async function agregarBienAMiInventarioDesdeBusqueda(idx) {
+    const item = (window._ultimosResultadosBusqueda || [])[idx];
+    if (!item) return;
+    const codigo = String(item.codigo || "").trim().toUpperCase();
+    if (!codigo) return;
+
+    const emailActual = (typeof miEmail === "function" && miEmail()) || (window.sesionActual && window.sesionActual.email) || "";
+    try {
+      if (item.en_inventario === false || item.esCatalogoMatriz) {
+        const payload = {
+          codigo: codigo,
+          codigo_barras: item.codigo_barras || item.codigoBarras || null,
+          nombre: item.nombre || item.descripcion || codigo,
+          serie: item.serie || "S/S",
+          unidad: item.marca || item.unidad || "UNIDAD",
+          grupo: item.ubicacion || item.grupo || "GENERAL",
+          modelo: item.modelo || null,
+          propietario: emailActual || null
+        };
+        await apiFetch("/api/bienes", { method: "POST", body: JSON.stringify(payload) });
+        if (typeof notificar === "function") notificar(`Bien ${codigo} agregado a tu inventario`, "success");
+      } else {
+        await apiFetch(`/api/bienes/${encodeURIComponent(codigo)}`, {
+          method: "PUT",
+          body: JSON.stringify({ propietario: emailActual })
+        });
+        if (typeof notificar === "function") notificar(`Bien ${codigo} asignado a tu inventario`, "success");
+      }
+      if (typeof mostrarStock === "function") mostrarStock();
+    } catch (err) {
+      if (typeof notificar === "function") notificar(`No se pudo agregar ${codigo}: ${err.message}`, "error");
+    }
+  }
+
+  function agregarBienALoteBusqueda(idx) {
+    const item = (window._ultimosResultadosBusqueda || [])[idx];
+    if (!item) return;
+    asegurarPanelesBusqueda();
+    const codigo = String(item.codigo || "").trim().toUpperCase();
+    if (!codigo) return;
+
+    const yaExiste = window._loteBusquedaItems.some(x => x.codigo === codigo);
+    if (!yaExiste) {
+      window._loteBusquedaItems.push({
+        codigo: codigo,
+        nombre: item.nombre || item.descripcion || "",
+        serie: item.serie || "",
+        estadoActual: item.estado || "ACTIVO"
+      });
+    }
+    renderizarBandejaLoteBusqueda();
+    if (typeof notificar === "function") notificar(`${codigo} agregado al lote`, "success");
+  }
+
+  function quitarDelLoteBusqueda(codigo) {
+    window._loteBusquedaItems = (window._loteBusquedaItems || []).filter(x => x.codigo !== codigo);
+    renderizarBandejaLoteBusqueda();
+  }
+
+  function limpiarLoteBusqueda() {
+    window._loteBusquedaItems = [];
+    renderizarBandejaLoteBusqueda();
+  }
+
+  function renderizarBandejaLoteBusqueda() {
+    asegurarPanelesBusqueda();
+    const cont = document.getElementById("cuerpoBandejaLoteBusqueda");
+    if (!cont) return;
+    const lote = window._loteBusquedaItems || [];
+    if (!lote.length) {
+      cont.innerHTML = `<div style="color:#64748b;font-size:0.9rem;">A\u00fan no agregaste bienes a este lote. Usa los botones de cada resultado de arriba.</div>`;
+      return;
+    }
+
+    cont.innerHTML = `
+      <div class="table-container-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>C\u00d3DIGO</th>
+              <th>DESCRIPCI\u00d3N</th>
+              <th>SERIE</th>
+              <th>ESTADO ACTUAL</th>
+              <th>QUITAR</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lote.map(b => `
+              <tr>
+                <td><strong>${b.codigo}</strong></td>
+                <td>${b.nombre || "\u2014"}</td>
+                <td>${b.serie || "\u2014"}</td>
+                <td>${b.estadoActual || "\u2014"}</td>
+                <td><button type="button" class="btn btn-danger btn-sm" onclick="quitarDelLoteBusqueda('${b.codigo}')">&#10005;</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function aplicarLoteBusqueda() {
+    const lote = window._loteBusquedaItems || [];
+    if (!lote.length) {
+      if (typeof notificar === "function") notificar("Primero agrega al menos un bien al lote", "warning");
+      return;
+    }
+    const tipo = (document.getElementById("tipoAccionLote")?.value || "SALIDA").toUpperCase();
+    const nuevoProp = (document.getElementById("destinoTransferenciaLote")?.value || "").trim();
+
+    let okCount = 0;
+    for (const b of lote) {
+      try {
+        const bodyMov = {
+          codigo_bien: b.codigo,
+          tipo: tipo,
+          cantidad: 1,
+          serie: b.serie || null,
+          observaciones: `Lote desde B\u00fasqueda (${tipo})`
+        };
+        if (tipo === "TRANSFERENCIA" && nuevoProp) {
+          bodyMov.nuevo_propietario = nuevoProp;
+        }
+        await apiFetch("/api/movimientos-bienes", { method: "POST", body: JSON.stringify(bodyMov) });
+        okCount++;
+      } catch (err) {
+        if (typeof notificar === "function") notificar(`Error en ${b.codigo}: ${err.message}`, "error");
+      }
+    }
+
+    if (okCount > 0) {
+      if (typeof notificar === "function") {
+        notificar(`Acci\u00f3n ${tipo} aplicada a ${okCount} bien(es)`, "success");
+      }
+      limpiarLoteBusqueda();
+      if (typeof mostrarStock === "function") mostrarStock();
+      if (typeof cargarMovimientos === "function") cargarMovimientos();
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    asegurarPanelesBusqueda();
+    if (typeof window.apiFetch === "function" && !window._envueltoApiBusqueda) {
+      const origFetch = window.apiFetch;
+      window.apiFetch = async function(url, opts = {}) {
+        const res = await origFetch.call(this, url, opts);
+        if (typeof url === "string" && (url.includes("/api/bienes/busqueda-global") || url.includes("/api/bienes/buscar-referencia"))) {
+          renderizarCuadroResultadosBusqueda(res);
+        }
+        return res;
+      };
+      window._envueltoApiBusqueda = true;
+    }
   });
 </script>
 </body>
