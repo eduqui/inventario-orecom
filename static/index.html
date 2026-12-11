@@ -2460,7 +2460,7 @@ table thead th {
       }
 
       if (typeof notificar === "function") {
-        notificar(esFoto ? "Fotograf?a guardada en el material" : "Documento adjuntado al material", "success");
+        notificar(esFoto ? "Fotograf\u00eda guardada en el material" : "Documento adjuntado al material", "success");
       }
       if (typeof cargarMateriales === "function") cargarMateriales();
     } catch (err) {
@@ -2481,20 +2481,18 @@ table thead th {
 
     const lista = Array.isArray(window.listaMaterialesModule) ? window.listaMaterialesModule : [];
 
-    // Reconstruir encabezado en el orden solicitado:
-    // ID | DESCRIPCI?N | MARCA | MODELO | UNIDAD | STOCK | ESTADO | PROPIETARIO | UBICACI?N | FOTO | DOCUMENTO | ACCIONES
     const theadRow = tabla.querySelector("thead tr");
     if (theadRow) {
       theadRow.innerHTML = `
         <th>ID</th>
-        <th>DESCRIPCI?N</th>
+        <th>DESCRIPCI\u00d3N</th>
         <th>MARCA</th>
         <th>MODELO</th>
         <th>UNIDAD</th>
         <th>STOCK</th>
         <th>ESTADO</th>
         <th>PROPIETARIO</th>
-        <th>UBICACI?N</th>
+        <th>UBICACI\u00d3N</th>
         <th>FOTO</th>
         <th>DOCUMENTO</th>
         <th>ACCIONES</th>
@@ -2518,7 +2516,7 @@ table thead th {
         stockHtml = celdasActuales[5]?.innerHTML || String(rowData.stock ?? 0);
         estado = String(rowData.estado || celdasActuales[6]?.textContent || "ACTIVO").trim();
         rawProp = String(rowData.usuario || rowData.propietario || "").trim();
-        ubicacion = String(rowData.documento || rowData.ubicacion || celdasActuales[8]?.textContent || celdasActuales[7]?.textContent || "?").trim();
+        ubicacion = String(rowData.documento || rowData.ubicacion || celdasActuales[8]?.textContent || celdasActuales[7]?.textContent || "\u2014").trim();
         fotoUrl = String(rowData.foto_url || rowData.fotoUrl || "").trim();
         const adj = Array.isArray(rowData.adjuntos) ? rowData.adjuntos : [];
         urlsDoc = adj.map(a => typeof a === "string" ? a : (a && (a.url || a.documentoUrl)) || "").filter(u => u.startsWith("http"));
@@ -2530,7 +2528,7 @@ table thead th {
         unidad = String(rowData[4] || celdasActuales[4]?.textContent || "").trim();
         stockHtml = celdasActuales[5]?.innerHTML || String(rowData[5] ?? 0);
         estado = String(rowData[6] || celdasActuales[6]?.textContent || "ACTIVO").trim();
-        ubicacion = String(rowData[8] || celdasActuales[8]?.textContent || celdasActuales[7]?.textContent || "?").trim();
+        ubicacion = String(rowData[8] || celdasActuales[8]?.textContent || celdasActuales[7]?.textContent || "\u2014").trim();
         const rawAdj = String(rowData[9] || "").trim();
         urlsDoc = rawAdj.split(/\s*\|\s*|\s*,\s*/).filter(u => u.startsWith("http"));
         rawProp = String(rowData[10] || rowData[7] || "").trim();
@@ -2543,34 +2541,34 @@ table thead th {
         unidad = String(celdasActuales[4]?.textContent || "").trim();
         stockHtml = celdasActuales[5]?.innerHTML || "";
         estado = String(celdasActuales[6]?.textContent || "ACTIVO").trim();
-        ubicacion = String(celdasActuales[8]?.textContent || celdasActuales[7]?.textContent || "?").trim();
+        ubicacion = String(celdasActuales[8]?.textContent || celdasActuales[7]?.textContent || "\u2014").trim();
       }
 
       const propCorto = rawProp ? (rawProp.includes("@") ? rawProp.split("@")[0] : rawProp) : "Sin asignar";
       const propHtml = esAdminVista
-        ? `<span class="badge badge-info" title="${rawProp || propCorto}">?? ${propCorto}</span>`
+        ? `<span class="badge badge-info" title="${rawProp || propCorto}">&#128100; ${propCorto}</span>`
         : propCorto;
 
       const fotoHtml = fotoUrl
         ? `<div style="display:flex;gap:4px;align-items:center;">
-             <button type="button" class="btn btn-info btn-sm" onclick="verFotoMaterial('${idMat}')" title="Ver fotograf?a">??</button>
-             <button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'foto')" title="Cambiar fotograf?a">??</button>
+             <button type="button" class="btn btn-info btn-sm" onclick="verFotoMaterial('${idMat}')" title="Ver fotograf\u00eda">&#128247;</button>
+             <button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'foto')" title="Cambiar fotograf\u00eda">&#128247;+</button>
            </div>`
-        : `<button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'foto')" title="Subir fotograf?a">??+</button>`;
+        : `<button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'foto')" title="Subir fotograf\u00eda">&#128247;+</button>`;
 
       const linksDoc = urlsDoc.map((u, i) =>
-        `<a href="${u}" target="_blank" class="btn btn-info btn-sm" title="Ver documento ${i + 1}">??</a>`
+        `<a href="${u}" target="_blank" class="btn btn-info btn-sm" title="Ver documento ${i + 1}">&#128196;</a>`
       ).join(" ");
       const docHtml = `
         <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
           ${linksDoc}
-          <button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'doc')" title="Subir documento">??+</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'doc')" title="Subir documento">&#128206;+</button>
         </div>
       `;
 
       const accHtml = `
-        <button type="button" class="btn btn-warning btn-sm" onclick="editarMaterial('${idMat}')" title="Editar">??</button>
-        <button type="button" class="btn btn-danger btn-sm" onclick="eliminarMaterial('${idMat}')" title="Eliminar">???</button>
+        <button type="button" class="btn btn-warning btn-sm" onclick="editarMaterial('${idMat}')" title="Editar">&#9999;&#65039;</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="eliminarMaterial('${idMat}')" title="Eliminar">&#128465;&#65039;</button>
       `;
 
       tr.innerHTML = `
@@ -2582,7 +2580,7 @@ table thead th {
         <td>${stockHtml}</td>
         <td>${estado}</td>
         <td>${propHtml}</td>
-        <td>${ubicacion || "?"}</td>
+        <td>${ubicacion || "\u2014"}</td>
         <td>${fotoHtml}</td>
         <td>${docHtml}</td>
         <td>${accHtml}</td>
