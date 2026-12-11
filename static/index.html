@@ -2374,6 +2374,70 @@ table thead th {
     }, 400);
   });
 </script>
+<script id="orecom-materiales-propietario">
+  function reforzarTablaMaterialesPropietario() {
+    const cont = document.getElementById("tablaMateriales");
+    if (!cont) return;
+    const tabla = cont.querySelector("table");
+    if (!tabla) return;
+
+    const esAdminVista = (typeof esAdmin === "function" && esAdmin()) ||
+      (window.sesionActual && String(window.sesionActual.rol || "").toUpperCase() === "ADMIN") ||
+      ((document.getElementById("infoUsuarioSidebar")?.textContent || "").toUpperCase().includes("(ADMIN)"));
+
+    const lista = Array.isArray(window.listaMaterialesModule) ? window.listaMaterialesModule : [];
+    const ths = Array.from(tabla.querySelectorAll("thead th"));
+    let colIdx = ths.findIndex(th => /propietario|usuario|due?o/i.test(th.textContent || ""));
+
+    if (colIdx === -1 && ths.length >= 2) {
+      const trHead = tabla.querySelector("thead tr");
+      const thNew = document.createElement("th");
+      thNew.textContent = "Propietario";
+      const insertPos = Math.max(1, ths.length - 2);
+      trHead.insertBefore(thNew, trHead.children[insertPos] || null);
+      colIdx = insertPos;
+    }
+
+    const filas = Array.from(tabla.querySelectorAll("tbody tr"));
+    filas.forEach((tr, idx) => {
+      if (tr.children.length <= 1) return;
+      const rowData = lista[idx];
+      let rawProp = "";
+      if (rowData) {
+        if (typeof rowData === "object" && !Array.isArray(rowData)) {
+          rawProp = String(rowData.usuario || rowData.propietario || "").trim();
+        } else if (Array.isArray(rowData)) {
+          rawProp = String(rowData[10] || rowData[7] || "").trim();
+        }
+      }
+      const corto = rawProp ? (rawProp.includes("@") ? rawProp.split("@")[0] : rawProp) : "Sin asignar";
+      let td = tr.children[colIdx];
+      if (!td) {
+        td = document.createElement("td");
+        tr.insertBefore(td, tr.children[colIdx] || null);
+      }
+      td.innerHTML = esAdminVista
+        ? `<span class="badge badge-info" title="${rawProp || corto}">?? ${corto}</span>`
+        : corto;
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof window.renderTablaMateriales === "function" && !window._envueltoRenderMat) {
+        const origMat = window.renderTablaMateriales;
+        window.renderTablaMateriales = function(data, ...rest) {
+          window.listaMaterialesModule = Array.isArray(data) ? data : [];
+          const res = origMat.call(this, data, ...rest);
+          reforzarTablaMaterialesPropietario();
+          return res;
+        };
+        window._envueltoRenderMat = true;
+      }
+      reforzarTablaMaterialesPropietario();
+    }, 400);
+  });
+</script>
 </body>
 </html>
 

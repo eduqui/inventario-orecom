@@ -10,7 +10,7 @@ from docx import Document
 
 from app.core import (
     get_db, Usuario, Material, MovimientoMaterial, DocumentoGenerado,
-    obtener_usuario_actual, registrar_auditoria,
+    obtener_usuario_actual, puede_ver_todo, registrar_auditoria,
     SUPABASE_URL, SUPABASE_KEY, SUPABASE_BUCKET
 )
 
@@ -103,6 +103,8 @@ def siguiente_id_mov_material(db: Session) -> str:
 @router.get("/materiales")
 def listar_materiales(q: str = "", db: Session = Depends(get_db), user: Usuario = Depends(obtener_usuario_actual)):
     query = db.query(Material)
+    if not puede_ver_todo(user):
+        query = query.filter(Material.usuario.ilike(user.email))
     if q.strip():
         like = f"%{q.strip()}%"
         query = query.filter(or_(
@@ -135,6 +137,8 @@ def crear_o_actualizar_material(data: MaterialCreate, db: Session = Depends(get_
     if data.id:
         mat = db.query(Material).filter(Material.id == data.id.strip().upper()).first()
         if mat:
+            if not puede_ver_todo(user) and (mat.usuario or "").strip().lower() != (user.email or "").strip().lower():
+                raise HTTPException(status_code=403, detail="No tienes permiso sobre este material")
             mat.descripcion = data.descripcion.strip().upper()
             mat.marca = (data.marca or "").strip().upper() or None
             mat.modelo = (data.modelo or "").strip().upper() or None
@@ -194,6 +198,8 @@ def eliminar_material(id_mat: str, db: Session = Depends(get_db), user: Usuario 
     mat = db.query(Material).filter(Material.id == id_mat.strip().upper()).first()
     if not mat:
         raise HTTPException(status_code=404, detail="Material no encontrado")
+    if not puede_ver_todo(user) and (mat.usuario or "").strip().lower() != (user.email or "").strip().lower():
+        raise HTTPException(status_code=403, detail="No tienes permiso para eliminar este material")
     db.query(MovimientoMaterial).filter(MovimientoMaterial.id_material == mat.id).delete()
     db.delete(mat)
     db.commit()
@@ -245,6 +251,8 @@ def importar_materiales_masivo(data: ImportarMaterialesRequest, db: Session = De
 @router.get("/movimientos-materiales")
 def listar_movimientos_materiales(id_material: str = "", db: Session = Depends(get_db), user: Usuario = Depends(obtener_usuario_actual)):
     query = db.query(MovimientoMaterial)
+    if not puede_ver_todo(user):
+        query = query.filter(MovimientoMaterial.usuario.ilike(user.email))
     if id_material.strip():
         query = query.filter(MovimientoMaterial.id_material == id_material.strip().upper())
     rows = query.order_by(MovimientoMaterial.id.desc()).limit(500).all()
@@ -270,6 +278,8 @@ def registrar_movimiento_material(data: MovimientoMaterialCreate, db: Session = 
     mat = db.query(Material).filter(Material.id == data.id_material.strip().upper()).first()
     if not mat:
         raise HTTPException(status_code=404, detail="Material no encontrado")
+    if not puede_ver_todo(user) and (mat.usuario or "").strip().lower() != (user.email or "").strip().lower():
+        raise HTTPException(status_code=403, detail="No tienes permiso para registrar movimientos en este material")
 
     stock_antes = mat.stock
     if tipo == "INGRESO":
