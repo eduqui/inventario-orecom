@@ -78,52 +78,45 @@ def busqueda_global_bienes(q: str = "", db: Session = Depends(get_db)):
 
 # === ORECOM PERSONAL & DOC HELPER ===
 @app.get("/api/personal")
-def listar_personal_orecom(db: Session = Depends(get_db)):
-    from pathlib import Path
-    import openpyxl
-    from app.core import Usuario
+def listar_personal_orecom(q: str = "", db: Session = Depends(get_db)):
+    from app.core import Personal, Usuario
     lista = []
     vistos = set()
+    q_low = (q or "").strip().lower()
 
-    xlsx = Path("datos_orecom.xlsx")
-    if xlsx.exists():
-        try:
-            wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=True)
-            for sheet in wb.sheetnames:
-                if any(k in sheet.lower() for k in ["pers", "empl", "trab", "usu", "dni"]):
-                    ws = wb[sheet]
-                    rows = list(ws.iter_rows(values_only=True))
-                    if not rows:
-                        continue
-                    headers = [str(c or "").strip().lower() for c in rows[0]]
-                    idx_nom = next((i for i, h in enumerate(headers) if any(k in h for k in ["nombre", "personal", "empleado", "trabajador", "apellidos"])), -1)
-                    idx_dni = next((i for i, h in enumerate(headers) if "dni" in h or "doc" in h), -1)
-                    idx_area = next((i for i, h in enumerate(headers) if any(k in h for k in ["area", "?rea", "dependencia", "oficina", "unidad", "cargo"])), -1)
-                    if idx_nom != -1:
-                        for r in rows[1:]:
-                            nom = str(r[idx_nom] or "").strip() if idx_nom < len(r) else ""
-                            dni_raw = str(r[idx_dni] or "").strip() if (idx_dni != -1 and idx_dni < len(r)) else ""
-                            dni = re.sub(r"\.0$", "", dni_raw)
-                            dni = re.sub(r"\D", "", dni)
-                            area = str(r[idx_area] or "").strip() if (idx_area != -1 and idx_area < len(r)) else ""
-                            if nom and "@" not in nom and nom.lower() not in vistos:
-                                vistos.add(nom.lower())
-                                lista.append({"nombre": nom, "dni": dni, "area": area})
-        except Exception:
-            pass
-
+    # 1. Leer primero desde la tabla Personal en BD
     try:
-        for u in db.query(Usuario).filter(Usuario.activo == True).all():
-            nom = (u.nombre or "").strip()
-            dni = re.sub(r"\D", "", str(getattr(u, "dni", "") or ""))
-            if nom and nom.lower() not in vistos:
-                vistos.add(nom.lower())
+        for p in db.query(Personal).order_by(Personal.nombre).all():
+            nom = str(getattr(p, "nombre", "") or "").strip()
+            dni = str(getattr(p, "dni", "") or "").strip()
+            if not nom:
+                continue
+            if q_low and q_low not in nom.lower() and q_low not in dni.lower():
+                continue
+            key = nom.lower()
+            if key not in vistos:
+                vistos.add(key)
                 lista.append({"nombre": nom, "dni": dni, "area": ""})
     except Exception:
         pass
 
-    lista.sort(key=lambda x: x["nombre"])
-    return {"personal": lista}
+    # 2. Complementar con usuarios registrados que tengan nombre/dni
+    try:
+        for u in db.query(Usuario).all():
+            nom = str(getattr(u, "nombre", "") or getattr(u, "email", "") or "").strip()
+            dni = re.sub(r"\D", "", str(getattr(u, "dni", "") or ""))
+            if not nom:
+                continue
+            if q_low and q_low not in nom.lower() and q_low not in dni.lower():
+                continue
+            key = nom.lower()
+            if key not in vistos:
+                vistos.add(key)
+                lista.append({"nombre": nom, "dni": dni, "area": ""})
+    except Exception:
+        pass
+
+    return {"personal": lista, "items": lista}
 # === FIN ORECOM PERSONAL & DOC HELPER ===
 
 

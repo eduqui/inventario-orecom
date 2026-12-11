@@ -920,11 +920,16 @@ table thead th {
     }
 
     async function buscarDniResponsable() {
-      const nombre = document.getElementById("responsableEntrega").value.trim();
+      const nombre = (document.getElementById("responsableEntrega")?.value || "").trim();
       if (!nombre) return;
-      const lista = await apiFetch(`/api/personal?q=${encodeURIComponent(nombre)}`);
-      const match = lista.find(p => p.nombre.toLowerCase() === nombre.toLowerCase());
-      if (match) document.getElementById("responsableRecibe").value = match.dni;
+      const resp = await apiFetch(`/api/personal?q=${encodeURIComponent(nombre)}`);
+      const lista = Array.isArray(resp) ? resp : (Array.isArray(resp?.personal) ? resp.personal : []);
+      const match = lista.find(p => String(p.nombre || "").trim().toLowerCase() === nombre.toLowerCase()) || lista[0];
+      if (match && match.dni) {
+        const dniEl = document.getElementById("responsableRecibe");
+        if (dniEl) dniEl.value = match.dni;
+        if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
+      }
     }
 
     function soloNumeros(input) { input.value = input.value.replace(/[^0-9]/g, ""); }
