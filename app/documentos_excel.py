@@ -1,9 +1,13 @@
 from pathlib import Path
 from datetime import datetime
+import io
 import re
 import subprocess
+import urllib.request
 import openpyxl
 from openpyxl.drawing.image import Image as XLImage
+from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
+from openpyxl.utils.units import pixels_to_EMU
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -16,6 +20,95 @@ router = APIRouter()
 
 SALIDAS_DIR = Path("static/documentos_generados")
 SALIDAS_DIR.mkdir(parents=True, exist_ok=True)
+
+ESCUDO_URLS = [
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Escudo_del_Ministerio_P%C3%BAblico_del_Per%C3%BA.svg/512px-Escudo_del_Ministerio_P%C3%BAblico_del_Per%C3%BA.svg.png",
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Escudo_de_armas_del_Per%C3%BA.svg/512px-Escudo_de_armas_del_Per%C3%BA.svg.png",
+]
+
+
+def _asegurar_escudo_cuadrado() -> Optional[Path]:
+    candidatos = [
+        Path("static/escudo_mp.png"),
+        Path("static/escudo_mp.jpg"),
+        Path("static/escudo.png"),
+        Path("plantillas/escudo_mp.png"),
+    ]
+    for c in candidatos:
+        if c.exists() and c.stat().st_size > 200:
+            return c
+
+    destino = Path("static/escudo_mp.png")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+
+    for url in ESCUDO_URLS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = resp.read()
+                if data and len(data) > 500:
+                    try:
+                        from PIL import Image
+                        im = Image.open(io.BytesIO(data)).convert("RGBA")
+                        lado = max(im.width, im.height)
+                        cuadrado = Image.new("RGBA", (lado, lado), (255, 255, 255, 0))
+                        cuadrado.paste(im, ((lado - im.width) // 2, (lado - im.height) // 2), im)
+                        cuadrado.resize((160, 160), Image.Resampling.LANCZOS).save(destino, format="PNG")
+                    except Exception:
+                        destino.write_bytes(data)
+                    if destino.exists() and destino.stat().st_size > 200:
+                        return destino
+        except Exception:
+            continue
+
+    # Respaldo local cuadrado si no hay acceso a internet en el entorno
+    try:
+        from PIL import Image, ImageDraw
+        size = 160
+        img = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle([14, 12, 146, 148], radius=24, fill=(13, 59, 102, 255), outline=(184, 134, 11, 255), width=5)
+        draw.line([(80, 26), (80, 134)], fill=(255, 255, 255, 255), width=4)
+        draw.line([(28, 76), (132, 76)], fill=(255, 255, 255, 255), width=4)
+        img.save(destino, format="PNG")
+        return destino
+    except Exception:
+        return None
+
+
+def _insertar_escudo_centrado_en_a1_b6(ws, ruta_escudo: Path):
+    try:
+        img = XLImage(str(ruta_escudo))
+        lado_px = 68
+        img.width = lado_px
+        img.height = lado_px
+
+        # Calcular ancho en pixeles de A1:B6 y alto en pixeles de filas 1..6
+        col_a_px = (ws.column_dimensions["A"].width or 4) * 7.5
+        col_b_px = (ws.column_dimensions["B"].width or 23) * 7.5
+        ancho_bloque_px = col_a_px + col_b_px
+
+        alto_bloque_pt = sum((ws.row_dimensions[r].height or 16) for r in range(1, 7))
+        alto_bloque_px = alto_bloque_pt * (96.0 / 72.0)
+
+        offset_x_px = max(2, int((ancho_bloque_px - lado_px) / 2))
+        offset_y_px = max(2, int((alto_bloque_px - lado_px) / 2))
+
+        marker = AnchorMarker(
+            col=0,
+            colOff=pixels_to_EMU(offset_x_px),
+            row=0,
+            rowOff=pixels_to_EMU(offset_y_px),
+        )
+        ws.add_image(img, OneCellAnchor(_from=marker, ext={"cx": pixels_to_EMU(lado_px), "cy": pixels_to_EMU(lado_px)}))
+    except Exception:
+        try:
+            img = XLImage(str(ruta_escudo))
+            img.width = 64
+            img.height = 64
+            ws.add_image(img, "A2")
+        except Exception:
+            pass
 
 
 class BienDocItem(BaseModel):
@@ -52,23 +145,6 @@ class TransferenciaRequest(BaseModel):
     observaciones: Optional[str] = ""
     bienes: List[BienDocItem] = []
     usuario: Optional[str] = ""
-
-
-def _buscar_escudo_path() -> Optional[Path]:
-    candidatos = [
-        Path("static/escudo_mp.png"),
-        Path("static/escudo_mp.jpg"),
-        Path("static/escudo.png"),
-        Path("static/logo_mp.png"),
-        Path("plantillas/escudo_mp.png"),
-        Path("plantillas/escudo_mp.jpg"),
-        Path("plantillas/escudo.png"),
-        Path("plantillas/logo_mp.png"),
-    ]
-    for c in candidatos:
-        if c.exists():
-            return c
-    return None
 
 
 def _resolver_codigo_y_barras(item: BienDocItem, db: Optional[Session] = None) -> str:
@@ -123,7 +199,7 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
                 texto = re.sub(r"\{\{[^}]+\}\}", "", texto)
                 cell.value = texto
 
-    # Mantener las 15 filas siempre visibles; solo limpiar formulas VLOOKUP en filas sin bien (30..39)
+    # Mantener las 15 filas visibles y limpiar formulas VLOOKUP en filas sin bien (30..39)
     for r in range(25, 40):
         ws.row_dimensions[r].hidden = False
         cod_val = str(ws.cell(r, 2).value or "").strip()
@@ -133,7 +209,6 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
                 if isinstance(val, str) and val.startswith("="):
                     ws.cell(r, c).value = ""
         else:
-            # Ajustar fuente en columna B (codigo + barras) y E (modelo) para que quepan en una sola linea
             c_cod = ws.cell(r, 2)
             if c_cod.font:
                 c_cod.font = openpyxl.styles.Font(
@@ -152,9 +227,11 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
                     color=c_mod.font.color,
                 )
 
-    # Ajustar titulo largo C3 para que no se corte por los lados
+    # Centrar correctamente el titulo en C3:F6 sin que se recorte a los lados
     if "C3" in ws:
         c3 = ws["C3"]
+        if isinstance(c3.value, str):
+            c3.value = re.sub(r"\s+", " ", c3.value).strip()
         c3.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center", wrap_text=True)
         if c3.font:
             c3.font = openpyxl.styles.Font(
@@ -164,22 +241,15 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
                 color=c3.font.color,
             )
 
-    # Limitar area de impresion al recuadro oficial para que no sobresalga fila extra por debajo
     if ws.max_row >= 58 and "Orden de Salida" in ws.title:
         ws.print_area = "A1:H58"
         ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 1
         ws.sheet_properties.pageSetUpPr.fitToPage = True
 
-    escudo = _buscar_escudo_path()
+    escudo = _asegurar_escudo_cuadrado()
     if escudo and len(getattr(ws, "_images", [])) == 0:
-        try:
-            img = XLImage(str(escudo))
-            img.width = 72
-            img.height = 72
-            ws.add_image(img, "A1")
-        except Exception:
-            pass
+        _insertar_escudo_centrado_en_a1_b6(ws, escudo)
 
     wb.save(destino_xlsx)
 
