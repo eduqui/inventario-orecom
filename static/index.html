@@ -2386,19 +2386,25 @@ table thead th {
       ((document.getElementById("infoUsuarioSidebar")?.textContent || "").toUpperCase().includes("(ADMIN)"));
 
     const lista = Array.isArray(window.listaMaterialesModule) ? window.listaMaterialesModule : [];
-    const ths = Array.from(tabla.querySelectorAll("thead th"));
+    const trHead = tabla.querySelector("thead tr");
+    if (!trHead) return;
+
+    const ths = Array.from(trHead.querySelectorAll("th"));
     let colIdx = ths.findIndex(th => /propietario|usuario|due?o/i.test(th.textContent || ""));
+    let seInsertoColumna = false;
 
     if (colIdx === -1 && ths.length >= 2) {
-      const trHead = tabla.querySelector("thead tr");
       const thNew = document.createElement("th");
       thNew.textContent = "Propietario";
       const insertPos = Math.max(1, ths.length - 2);
       trHead.insertBefore(thNew, trHead.children[insertPos] || null);
       colIdx = insertPos;
+      seInsertoColumna = true;
     }
 
+    const totalCols = trHead.children.length;
     const filas = Array.from(tabla.querySelectorAll("tbody tr"));
+
     filas.forEach((tr, idx) => {
       if (tr.children.length <= 1) return;
       const rowData = lista[idx];
@@ -2411,11 +2417,16 @@ table thead th {
         }
       }
       const corto = rawProp ? (rawProp.includes("@") ? rawProp.split("@")[0] : rawProp) : "Sin asignar";
-      let td = tr.children[colIdx];
-      if (!td) {
+
+      // Insertar SIEMPRE una nueva celda <td> si falta la columna en la fila (evita desplazar DOC y ACCIONES)
+      let td;
+      if (tr.children.length < totalCols || seInsertoColumna) {
         td = document.createElement("td");
         tr.insertBefore(td, tr.children[colIdx] || null);
+      } else {
+        td = tr.children[colIdx];
       }
+
       td.innerHTML = esAdminVista
         ? `<span class="badge badge-info" title="${rawProp || corto}">?? ${corto}</span>`
         : corto;
