@@ -2611,6 +2611,37 @@ table thead th {
     }, 400);
   });
 </script>
+<script id="orecom-orden-tarjetas-inventario">
+  function ordenarTarjetasInventario() {
+    const resumen = document.getElementById("cardResumenInventario");
+    const stockCont = document.getElementById("stockTable");
+    if (!resumen || !stockCont) return;
+    const cardInventario = stockCont.closest(".card");
+    if (!cardInventario || !cardInventario.parentNode) return;
+
+    // Si resumen esta despues de cardInventario, moverlo justo antes de cardInventario
+    if (cardInventario.parentNode === resumen.parentNode) {
+      const hijos = Array.from(cardInventario.parentNode.children);
+      if (hijos.indexOf(resumen) > hijos.indexOf(cardInventario)) {
+        cardInventario.parentNode.insertBefore(resumen, cardInventario);
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    ordenarTarjetasInventario();
+    setTimeout(ordenarTarjetasInventario, 400);
+    if (typeof window.mostrarStock === "function" && !window._envueltoOrdenStock) {
+      const origMostrar = window.mostrarStock;
+      window.mostrarStock = async function(...args) {
+        const r = await origMostrar.apply(this, args);
+        ordenarTarjetasInventario();
+        return r;
+      };
+      window._envueltoOrdenStock = true;
+    }
+  });
+</script>
 </body>
 </html>
 
