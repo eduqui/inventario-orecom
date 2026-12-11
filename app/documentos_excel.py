@@ -34,7 +34,6 @@ def _asegurar_escudo_cuadrado() -> Optional[Path]:
     candidatos = [
         Path("static/escudo_mp.jpg"),
         Path("static/escudo_mp.png"),
-        Path("static/escudo_mp.jpg"),
         Path("static/escudo.png"),
         Path("plantillas/escudo_mp.png"),
     ]
@@ -208,22 +207,21 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
                     color=c_mod.font.color,
                 )
 
-    # Centrar titulo en C3:F6 ajustando fuente y altura para que no se corte a los lados
     if "C3" in ws:
         c3 = ws["C3"]
-        c3.value = "AUTORIZACI?N PARA EL DESPLAZAMIENTO DE BIENES MUEBLES DE PROPIEDAD DEL
-MINISTERIO P?BLICO"
+        c3.value = "AUTORIZACI?N PARA EL DESPLAZAMIENTO DE BIENES MUEBLES DE PROPIEDAD DEL\nMINISTERIO P?BLICO"
         c3.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center", wrap_text=True)
         if c3.font:
             c3.font = openpyxl.styles.Font(
                 name=c3.font.name or "Arial",
-                size=9.5,
+                size=9,
                 bold=True,
                 color=c3.font.color,
             )
         for r_h in (3, 4, 5, 6):
             if (ws.row_dimensions[r_h].height or 0) < 16:
                 ws.row_dimensions[r_h].height = 16
+
     if "A14" in ws:
         a14 = ws["A14"]
         a14.alignment = openpyxl.styles.Alignment(horizontal="left", vertical="center", wrap_text=True)
