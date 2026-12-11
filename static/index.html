@@ -2548,11 +2548,20 @@ table thead th {
   window._loteBusquedaItems = window._loteBusquedaItems || [];
   window._ultimosResultadosBusqueda = window._ultimosResultadosBusqueda || [];
 
-  function asegurarPanelesBusqueda() {
+  function buscarContenedorVistaBusqueda() {
+    const inputs = Array.from(document.querySelectorAll("input"));
+    const inpBusq = inputs.find(i => /c\u00f3digo|codigo|descripci\u00f3n|descripcion|serie/i.test(i.placeholder || ""));
+    if (inpBusq && inpBusq.closest(".card") && inpBusq.closest(".card").parentNode) {
+      return inpBusq.closest(".card");
+    }
     const btnBuscar = Array.from(document.querySelectorAll("button")).find(b =>
-      /buscar/i.test((b.textContent || "").trim()) && b.closest(".card")
+      /^buscar$/i.test((b.textContent || "").trim()) && b.closest(".card")
     );
-    const cardBusqueda = btnBuscar ? btnBuscar.closest(".card") : null;
+    return btnBuscar ? btnBuscar.closest(".card") : null;
+  }
+
+  function asegurarPanelesBusqueda() {
+    const cardBusqueda = buscarContenedorVistaBusqueda();
     if (!cardBusqueda || !cardBusqueda.parentNode) return null;
 
     let panelSup = document.getElementById("panelResultadosBusquedaLote");
@@ -2563,7 +2572,7 @@ table thead th {
       panelSup.style.marginTop = "16px";
       panelSup.innerHTML = `
         <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span>&#128203; Bienes Encontrados — Elige acci\u00f3n o d\u00e9jalo solo en consulta</span>
+          <span>&#128203; Bienes Encontrados \u2014 Elige acci\u00f3n o d\u00e9jalo solo en consulta</span>
           <span id="contadorResultadosBusqueda" class="badge badge-info">0 encontrados</span>
         </div>
         <div class="card-body" id="cuerpoResultadosBusquedaLote">
@@ -2662,9 +2671,9 @@ table thead th {
                     ${propCorto ? `<div style="font-size:0.78rem;color:#475569;margin-top:2px;">&#128100; ${propCorto}</div>` : ""}
                   </td>
                   <td style="white-space:nowrap;">
-                    <button type="button" class="btn btn-success btn-sm" onclick="agregarBienAMiInventarioDesdeBusqueda(${idx})" title="Agregar o asignar a mi inventario">+ Mi Inventario</button>
-                    <button type="button" class="btn btn-warning btn-sm" onclick="agregarBienALoteBusqueda(${idx})" title="Agregar al lote para Salida, Transferencia o Baja">+ A Lote</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="dejarSoloConsultaBusqueda(${idx})" title="Solo consulta (sin cambios)">Solo Consulta</button>
+                    <button type="button" class="btn btn-success btn-sm" onclick="agregarBienAMiInventarioDesdeBusqueda(${idx})">+ Mi Inventario</button>
+                    <button type="button" class="btn btn-warning btn-sm" onclick="agregarBienALoteBusqueda(${idx})">+ A Lote</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="dejarSoloConsultaBusqueda(${idx})">Solo Consulta</button>
                   </td>
                 </tr>
               `;
@@ -2678,81 +2687,53 @@ table thead th {
   function dejarSoloConsultaBusqueda(idx) {
     const item = (window._ultimosResultadosBusqueda || [])[idx];
     if (!item) return;
-    const cod = item.codigo || "Bien";
     if (typeof notificar === "function") {
-      notificar(`${cod} dejado solo en consulta (sin modificar inventario ni lote)`, "info");
+      notificar(`${item.codigo || "Bien"} dejado solo en consulta (sin cambios)`, "info");
     }
   }
 
   async function agregarBienAMiInventarioDesdeBusqueda(idx) {
-  const item = (window._ultimosResultadosBusqueda || [])[idx];
-  if (!item) return;
-  const codigo = String(item.codigo || "").trim().toUpperCase();
-  if (!codigo) return;
+    const item = (window._ultimosResultadosBusqueda || [])[idx];
+    if (!item) return;
+    const codigo = String(item.codigo || "").trim().toUpperCase();
+    if (!codigo) return;
 
-  const emailActual = String((typeof miEmail === "function" && miEmail()) || (window.sesionActual && window.sesionActual.email) || "").trim().toLowerCase();
-  const propActual = String(item.propietario || item.usuario || "").trim().toLowerCase();
+    const emailActual = String((typeof miEmail === "function" && miEmail()) || (window.sesionActual && window.sesionActual.email) || "").trim().toLowerCase();
+    const propActual = String(item.propietario || item.usuario || "").trim().toLowerCase();
 
-  if (propActual && emailActual && propActual === emailActual && item.en_inventario !== false) {
-    if (typeof notificar === "function") {
-      notificar(`El bien ${codigo} ya está en tu inventario. Puedes enviarlo a Orden de Salida o Transferencia.`, "info");
+    if (propActual && emailActual && propActual === emailActual && item.en_inventario !== false) {
+      if (typeof notificar === "function") {
+        notificar(`El bien ${codigo} ya est\u00e1 en tu inventario.`, "info");
+      }
+      return;
     }
-    return;
-  }
 
-  try {
-    if (item.en_inventario === false || item.esCatalogoMatriz) {
-      const payload = {
-        codigo: codigo,
-        codigo_barras: item.codigo_barras || item.codigoBarras || null,
-        nombre: item.nombre || item.descripcion || codigo,
-        serie: item.serie || "S/S",
-        unidad: item.marca || item.unidad || "UNIDAD",
-        grupo: item.ubicacion || item.grupo || "GENERAL",
-        modelo: item.modelo || null,
-        propietario: emailActual || null
-      };
-      await apiFetch("/api/bienes", { method: "POST", body: JSON.stringify(payload) });
-      if (typeof notificar === "function") notificar(`Bien ${codigo} agregado a tu inventario`, "success");
-    } else {
-      await apiFetch(`/api/bienes/${encodeURIComponent(codigo)}`, {
-        method: "PUT",
-        body: JSON.stringify({ propietario: emailActual })
-      });
-      if (typeof notificar === "function") notificar(`Bien ${codigo} asignado a tu inventario`, "success");
+    try {
+      if (item.en_inventario === false || item.esCatalogoMatriz) {
+        const payload = {
+          codigo: codigo,
+          codigo_barras: item.codigo_barras || item.codigoBarras || null,
+          nombre: item.nombre || item.descripcion || codigo,
+          serie: item.serie || "S/S",
+          unidad: item.marca || item.unidad || "UNIDAD",
+          grupo: item.ubicacion || item.grupo || "GENERAL",
+          modelo: item.modelo || null,
+          propietario: emailActual || null
+        };
+        await apiFetch("/api/bienes", { method: "POST", body: JSON.stringify(payload) });
+        if (typeof notificar === "function") notificar(`Bien ${codigo} agregado a tu inventario`, "success");
+      } else {
+        await apiFetch(`/api/bienes/${encodeURIComponent(codigo)}`, {
+          method: "PUT",
+          body: JSON.stringify({ propietario: emailActual })
+        });
+        if (typeof notificar === "function") notificar(`Bien ${codigo} asignado a tu inventario`, "success");
+      }
+      if (typeof mostrarStock === "function") mostrarStock();
+    } catch (err) {
+      if (typeof notificar === "function") notificar(`No se pudo agregar ${codigo}: ${err.message}`, "error");
     }
-    if (typeof mostrarStock === "function") mostrarStock();
-  } catch (err) {
-    if (typeof notificar === "function") notificar(`No se pudo agregar ${codigo}: ${err.message}`, "error");
   }
-}
-
-  try {
-    if (item.en_inventario === false || item.esCatalogoMatriz) {
-      const payload = {
-        codigo: codigo,
-        codigo_barras: item.codigo_barras || item.codigoBarras || null,
-        nombre: item.nombre || item.descripcion || codigo,
-        serie: item.serie || "S/S",
-        unidad: item.marca || item.unidad || "UNIDAD",
-        grupo: item.ubicacion || item.grupo || "GENERAL",
-        modelo: item.modelo || null,
-        propietario: emailActual || null
-      };
-      await apiFetch("/api/bienes", { method: "POST", body: JSON.stringify(payload) });
-      if (typeof notificar === "function") notificar(`Bien ${codigo} agregado a tu inventario`, "success");
-    } else {
-      await apiFetch(`/api/bienes/${encodeURIComponent(codigo)}`, {
-        method: "PUT",
-        body: JSON.stringify({ propietario: emailActual })
-      });
-      if (typeof notificar === "function") notificar(`Bien ${codigo} asignado a tu inventario`, "success");
-    }
-    if (typeof mostrarStock === "function") mostrarStock();
-  } catch (err) {
-    if (typeof notificar === "function") notificar(`No se pudo agregar ${codigo}: ${err.message}`, "error");
-  }
-}
 
   function agregarBienALoteBusqueda(idx) {
     const item = (window._ultimosResultadosBusqueda || [])[idx];
@@ -2761,8 +2742,7 @@ table thead th {
     const codigo = String(item.codigo || "").trim().toUpperCase();
     if (!codigo) return;
 
-    const yaExiste = window._loteBusquedaItems.some(x => x.codigo === codigo);
-    if (!yaExiste) {
+    if (!window._loteBusquedaItems.some(x => x.codigo === codigo)) {
       window._loteBusquedaItems.push({
         codigo: codigo,
         nombre: item.nombre || item.descripcion || "",
@@ -2861,19 +2841,25 @@ table thead th {
     }
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
+  function instalarInterceptorBusqueda() {
     asegurarPanelesBusqueda();
-    if (typeof window.apiFetch === "function" && !window._envueltoApiBusqueda) {
+    if (typeof window.apiFetch === "function" && !window.apiFetch._envueltoBusqueda) {
       const origFetch = window.apiFetch;
-      window.apiFetch = async function(url, opts = {}) {
+      const wrapped = async function(url, opts = {}) {
         const res = await origFetch.call(this, url, opts);
         if (typeof url === "string" && (url.includes("/api/bienes/busqueda-global") || url.includes("/api/bienes/buscar-referencia"))) {
           renderizarCuadroResultadosBusqueda(res);
         }
         return res;
       };
-      window._envueltoApiBusqueda = true;
+      wrapped._envueltoBusqueda = true;
+      window.apiFetch = wrapped;
     }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    instalarInterceptorBusqueda();
+    setTimeout(instalarInterceptorBusqueda, 500);
   });
 </script>
 </body>
