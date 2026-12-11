@@ -3440,11 +3440,23 @@ table thead th {
         window._showTabOriginal = window.showTab;
         window.showTab = function(tabName, element = null) {
           const t = String(tabName || "").toLowerCase();
-          if (t === "importacion" || t === "configuracion") {
+          if (t === "configuracion") {
             if (!esRolAdmin()) {
-              if (typeof notificar === "function") notificar("Solo el administrador puede acceder a este m?dulo.", "error");
+              if (typeof notificar === "function") notificar("Solo el administrador puede acceder a Configuracion.", "error");
               return;
             }
+          }
+          if (t === "importacion") {
+            const autorizadoImp = esRolAdmin() || Boolean(window._permisoImportacionUsuario);
+            if (!autorizadoImp) {
+              if (typeof notificar === "function") notificar("No tienes habilitada la Importacion Masiva.", "error");
+              return;
+            }
+            if (esRolAdmin() && window._moduloAdminActivo !== "IMPORTACION" && !window._permisoImportacionUsuario) {
+              if (typeof notificar === "function") notificar("Habilita primero 'Solo Importacion Masiva' en Configuracion.", "warning");
+              return;
+            }
+          }
             if (t === "importacion" && !esRolAdmin() && !window._permisoImportacionUsuario) {
               if (typeof notificar === "function") notificar("No tienes habilitada la Importacion Masiva.", "error");
               return;
