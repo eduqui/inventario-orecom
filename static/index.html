@@ -2297,6 +2297,76 @@ table thead th {
     }
   };
 </script>
+<script id="orecom-admin-propietario">
+  function obtenerEtiquetaPropietario(item) {
+    if (!item) return "Sin asignar";
+    const raw = String(item.propietario || item.usuario || item.owner || "").trim();
+    if (!raw) return "Sin asignar";
+    return raw.includes("@") ? raw.split("@")[0] : raw;
+  }
+
+  function esSesionAdmin() {
+    try {
+      if (typeof esAdmin === "function" && esAdmin()) return true;
+      if (window.sesionActual && String(window.sesionActual.rol || "").toUpperCase() === "ADMIN") return true;
+      const info = (document.getElementById("infoUsuarioSidebar")?.textContent || "").toUpperCase();
+      if (info.includes("(ADMIN)")) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function reforzarColumnaPropietarioAdmin() {
+    const cont = document.getElementById("stockTable");
+    if (!cont) return;
+    const tabla = cont.querySelector("table");
+    if (!tabla) return;
+
+    const ths = Array.from(tabla.querySelectorAll("thead th"));
+    let colIdx = ths.findIndex(th => /usuario|propietario|due?o|asignado/i.test(th.textContent || ""));
+
+    if (colIdx === -1 && ths.length > 0) {
+      const trHead = tabla.querySelector("thead tr");
+      const thNew = document.createElement("th");
+      thNew.textContent = "Propietario";
+      const insertPos = Math.max(0, ths.length - 2);
+      trHead.insertBefore(thNew, trHead.children[insertPos] || null);
+      colIdx = insertPos;
+    }
+
+    const lista = Array.isArray(window.inventarioActualLista) ? window.inventarioActualLista : [];
+    const filas = Array.from(tabla.querySelectorAll("tbody tr"));
+    filas.forEach((tr, idx) => {
+      const item = lista[idx];
+      let td = tr.children[colIdx];
+      if (!td) {
+        td = document.createElement("td");
+        tr.insertBefore(td, tr.children[colIdx] || null);
+      }
+      const dueno = obtenerEtiquetaPropietario(item);
+      if (esSesionAdmin()) {
+        td.innerHTML = `<span class="badge badge-info" title="${(item && item.propietario) || dueno}">?? ${dueno}</span>`;
+      } else if (!td.textContent.trim() || td.textContent.trim() === "?") {
+        td.textContent = dueno;
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof window.renderTablaStockItems === "function" && !window._envueltoRenderStock) {
+        const origRender = window.renderTablaStockItems;
+        window.renderTablaStockItems = function(lista, ...rest) {
+          window.inventarioActualLista = Array.isArray(lista) ? lista : [];
+          const res = origRender.call(this, lista, ...rest);
+          reforzarColumnaPropietarioAdmin();
+          return res;
+        };
+        window._envueltoRenderStock = true;
+      }
+      reforzarColumnaPropietarioAdmin();
+    }, 400);
+  });
+</script>
 </body>
 </html>
 

@@ -233,6 +233,7 @@ def listar_bienes(
             "serie": b.serie,
             "unidad": b.unidad,
             "grupo": b.grupo,
+            "usuario": (b.propietario or "").split("@")[0],
             "modelo": b.modelo or "",
             "fotoUrl": b.foto_url or "",
             "propietario": b.propietario or "",
