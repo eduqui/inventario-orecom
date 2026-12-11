@@ -218,6 +218,44 @@ table thead th {
     }
   }
 </style>
+<style id="orecom-doc-bien-estilo-fix">
+  #gridDatosBienOrdenada {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    width: 100% !important;
+  }
+  .fila-bien-2col {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px 16px !important;
+    width: 100% !important;
+  }
+  .fila-bien-3col {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 14px 16px !important;
+    width: 100% !important;
+    align-items: end !important;
+  }
+  #gridDatosBienOrdenada .form-group {
+    margin-bottom: 0 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  #gridDatosBienOrdenada input,
+  #gridDatosBienOrdenada select {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  @media (max-width: 820px) {
+    .fila-bien-2col,
+    .fila-bien-3col {
+      grid-template-columns: 1fr !important;
+    }
+  }
+</style>
 </head>
 <body>
   <div id="toastContainer"></div>
@@ -2969,80 +3007,124 @@ table thead th {
   });
 </script>
 <script id="orecom-doc-bien-responsable-fix">
-  window._empleadosDocCache = window._empleadosDocCache || [];
+  function ordenarSeccionDatosBienCompacta() {
+    const inpCod  = document.getElementById("codigoDocumento");
+    const inpDesc = document.getElementById("docDescripcion");
+    const inpUnid = document.getElementById("docUnidad");
+    const inpMod  = document.getElementById("docModelo");
+    const inpCol  = document.getElementById("docColor");
+    const inpEst  = document.getElementById("docEstado");
+    if (!inpCod || !inpDesc || !inpUnid) return;
 
-  async function cargarResponsablesConDni() {
-    const inpResp = document.getElementById("responsableEntrega");
-    const inpDni  = document.getElementById("responsableRecibe");
-    const dl      = document.getElementById("listaPersonal");
-    if (!inpResp) return;
+    const grpCod  = inpCod.closest(".form-group");
+    const grpDesc = inpDesc.closest(".form-group");
+    const grpUnid = inpUnid.closest(".form-group");
+    const grpMod  = inpMod ? inpMod.closest(".form-group") : null;
+    const grpCol  = inpCol ? inpCol.closest(".form-group") : null;
+    const grpEst  = inpEst ? inpEst.closest(".form-group") : null;
 
-    if (!window._empleadosDocCache.length && typeof apiFetch === "function") {
-      for (const ruta of ["/api/personal", "/api/empleados", "/api/usuarios"]) {
-        try {
-          const r = await apiFetch(ruta);
-          const arr = Array.isArray(r)
-            ? r
-            : (Array.isArray(r?.personal) ? r.personal : (Array.isArray(r?.items) ? r.items : (Array.isArray(r?.usuarios) ? r.usuarios : [])));
-          if (arr.length) {
-            window._empleadosDocCache = arr.map(p => ({
-              nombre: String(p.nombre || p.nombres || p.responsable || p.email || "").trim(),
-              dni: String(p.dni || p.documento || p.nro_doc || "").trim(),
-              area: String(p.area || p.dependencia || p.oficina || "").trim()
-            })).filter(p => p.nombre);
-            if (window._empleadosDocCache.length) break;
-          }
-        } catch (_) {}
+    const seccionBien = grpCod ? grpCod.closest(".section-divider") : null;
+    if (!seccionBien) return;
+
+    // Campo visible de Serie sincronizado con #docSerie
+    let grpSerie = document.getElementById("grpSerieVisibleDoc");
+    if (!grpSerie) {
+      grpSerie = document.createElement("div");
+      grpSerie.id = "grpSerieVisibleDoc";
+      grpSerie.className = "form-group";
+      grpSerie.innerHTML = `<label for="docSerieInput">Serie</label><input id="docSerieInput" type="text" placeholder="Serie del bien">`;
+    }
+
+    let gridCont = document.getElementById("gridDatosBienOrdenada");
+    if (!gridCont) {
+      gridCont = document.createElement("div");
+      gridCont.id = "gridDatosBienOrdenada";
+      gridCont.innerHTML = `
+        <div id="filaBien1" class="fila-bien-2col"></div>
+        <div id="filaBien2" class="fila-bien-2col"></div>
+        <div id="filaBien3" class="fila-bien-3col"></div>
+      `;
+      const h3 = seccionBien.querySelector("h3");
+      if (h3 && h3.nextSibling) {
+        seccionBien.insertBefore(gridCont, h3.nextSibling);
+      } else {
+        seccionBien.appendChild(gridCont);
       }
     }
 
-    const lista = window._empleadosDocCache || [];
-    if (dl && lista.length) {
-      dl.innerHTML = lista.map(p => `<option value="${p.nombre.replace(/"/g, "&quot;")}">${p.dni ? `${p.nombre} (${p.dni})` : p.nombre}</option>`).join("");
+    const f1 = document.getElementById("filaBien1");
+    const f2 = document.getElementById("filaBien2");
+    const f3 = document.getElementById("filaBien3");
+
+    if (f1 && grpCod && grpSerie) {
+      f1.appendChild(grpCod);
+      f1.appendChild(grpSerie);
+    }
+    if (f2 && grpDesc && grpUnid) {
+      f2.appendChild(grpDesc);
+      f2.appendChild(grpUnid);
+    }
+    if (f3) {
+      [grpMod, grpCol, grpEst].filter(Boolean).forEach(g => f3.appendChild(g));
     }
 
-    const grp = inpResp.closest(".form-group") || inpResp.parentElement;
-    let sel = document.getElementById("selectResponsableTraslado");
-    if (!sel && lista.length && grp) {
-      sel = document.createElement("select");
-      sel.id = "selectResponsableTraslado";
-      sel.style.width = "100%";
-      sel.style.marginTop = "6px";
-      inpResp.style.display = "none";
-      grp.appendChild(sel);
-    }
+    // Quitar envoltorio flex residual de Estado + Agregar si quedo vacio
+    Array.from(seccionBien.querySelectorAll("div[style*='display:flex']")).forEach(d => {
+      if (d !== gridCont && !d.id && d.children.length === 0) d.remove();
+    });
 
-    if (sel && lista.length) {
-      const opts = [`<option value="">-- Seleccione responsable --</option>`];
-      const vistos = new Set();
-      lista.forEach(p => {
-        const k = p.nombre.toLowerCase();
-        if (vistos.has(k)) return;
-        vistos.add(k);
-        opts.push(`<option value="${p.nombre.replace(/"/g, "&quot;")}" data-dni="${p.dni.replace(/"/g, "&quot;")}" data-area="${p.area.replace(/"/g, "&quot;")}">${p.nombre}${p.dni ? ` (${p.dni})` : ""}</option>`);
+    // Sincronizar docSerieInput <-> docSerie
+    const inpSerieVis = document.getElementById("docSerieInput");
+    const inpSerieHid = document.getElementById("docSerie");
+    if (inpSerieVis && !inpSerieVis._syncSerie) {
+      inpSerieVis.addEventListener("input", () => {
+        if (inpSerieHid) inpSerieHid.value = inpSerieVis.value;
       });
-      sel.innerHTML = opts.join("");
+      inpSerieVis._syncSerie = true;
+    }
+    if (inpSerieHid && inpSerieVis && inpSerieHid.value && !inpSerieVis.value) {
+      inpSerieVis.value = inpSerieHid.value;
+    }
+  }
 
-      if (!sel._enlazado) {
-        sel.addEventListener("change", () => {
-          const opt = sel.options[sel.selectedIndex];
-          inpResp.value = sel.value || "";
-          const dniVal = (opt && opt.dataset && opt.dataset.dni) || "";
-          const areaVal = (opt && opt.dataset && opt.dataset.area) || "";
-          if (inpDni && dniVal) inpDni.value = dniVal;
-          const inpArea = document.getElementById("areaDestino");
-          if (inpArea && areaVal && !inpArea.value.trim()) inpArea.value = areaVal;
-          inpResp.dispatchEvent(new Event("change", { bubbles: true }));
-          if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
-        });
-        sel._enlazado = true;
+  function sincronizarSerieModeloDoc(res) {
+    if (!res || typeof res !== "object") return;
+    const item = Array.isArray(res) ? res[0] : (res.bien || res.resultado || res);
+    if (!item || typeof item !== "object") return;
+    const ser = String(item.serie || item.SERIE || "").trim();
+    const mod = String(item.modelo || item.MODELO || "").trim();
+    const inpSerieVis = document.getElementById("docSerieInput");
+    const inpSerieHid = document.getElementById("docSerie");
+    if (ser) {
+      if (inpSerieVis) {
+        inpSerieVis.value = ser;
+        inpSerieVis.dispatchEvent(new Event("input", { bubbles: true }));
       }
+      if (inpSerieHid) inpSerieHid.value = ser;
+    }
+    const inpMod = document.getElementById("docModelo");
+    if (mod && inpMod) {
+      inpMod.value = mod;
+      inpMod.dispatchEvent(new Event("input", { bubbles: true }));
     }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    cargarResponsablesConDni();
-    setTimeout(cargarResponsablesConDni, 700);
+    ordenarSeccionDatosBienCompacta();
+    setTimeout(ordenarSeccionDatosBienCompacta, 500);
+
+    if (typeof window.apiFetch === "function" && !window.apiFetch._envueltoBienCompacto) {
+      const orig = window.apiFetch;
+      const wrapped = async function(url, opts = {}) {
+        const r = await orig.call(this, url, opts);
+        if (typeof url === "string" && (url.includes("/api/bienes/") || url.includes("buscar"))) {
+          sincronizarSerieModeloDoc(r);
+        }
+        return r;
+      };
+      wrapped._envueltoBienCompacto = true;
+      window.apiFetch = wrapped;
+    }
   });
 </script>
 </body>
