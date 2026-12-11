@@ -1,5 +1,6 @@
 ﻿import os
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
+from pydantic import BaseModel
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -9,6 +10,28 @@ from app.bienes import router as bienes_router
 from app.materiales_docs import router as materiales_docs_router
 
 app = FastAPI(title="INVENTARIO ORECOM", version="2.0.0")
+
+_MODULO_ADMIN_ACTIVO = "NINGUNO"
+
+
+class ModuloAdminRequest(BaseModel):
+    modulo: str
+
+
+@app.post("/api/admin/modulo-activo")
+def configurar_modulo_admin(
+    datos: ModuloAdminRequest,
+    user: Usuario = Depends(obtener_usuario_actual),
+):
+    global _MODULO_ADMIN_ACTIVO
+    if str(getattr(user, "rol", "")).upper() != "ADMIN":
+        raise HTTPException(status_code=403, detail="Solo el administrador puede cambiar modulos criticos.")
+    elegido = (datos.modulo or "NINGUNO").strip().upper()
+    if elegido not in {"NINGUNO", "IMPORTACION", "CONFIGURACION"}:
+        raise HTTPException(status_code=400, detail="Modulo no valido.")
+    _MODULO_ADMIN_ACTIVO = elegido
+    return {"ok": True, "modulo_activo": _MODULO_ADMIN_ACTIVO}
+
 
 
 @app.api_route("/api/bienes/busqueda-global", methods=["GET", "POST"])

@@ -3307,6 +3307,148 @@ table thead th {
     };
   })();
 </script>
+
+<script id="orecom-admin-modulos-exclusivos">
+  window._moduloAdminActivo = window._moduloAdminActivo || "NINGUNO";
+
+  function esRolAdmin() {
+    try {
+      if (typeof esAdmin === "function" && esAdmin()) return true;
+      const r = String((window.sesionActual && window.sesionActual.rol) || "").toUpperCase();
+      if (r === "ADMIN") return true;
+      const txtSb = String((document.getElementById("infoUsuarioSidebar") && document.getElementById("infoUsuarioSidebar").textContent) || "").toUpperCase();
+      return txtSb.includes("(ADMIN)");
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function aplicarVisibilidadMenuAdmin() {
+    const admin = esRolAdmin();
+    const links = Array.from(document.querySelectorAll(".sidebar .nav-link"));
+    links.forEach(a => {
+      const oc = String(a.getAttribute("onclick") || "");
+      const esSensible = oc.includes("'importacion'") || oc.includes('"importacion"') ||
+                         oc.includes("'configuracion'") || oc.includes('"configuracion"');
+      if (esSensible) {
+        const li = a.closest("li") || a;
+        li.style.display = admin ? "" : "none";
+      }
+    });
+    if (!admin) {
+      window._moduloAdminActivo = "NINGUNO";
+    }
+    renderizarPanelControlModulosAdmin();
+  }
+
+  async function sincronizarEstadoModuloBackend(modulo) {
+    try {
+      await apiFetch("/api/admin/modulo-activo", {
+        method: "POST",
+        body: JSON.stringify({ modulo })
+      });
+    } catch (_) {}
+  }
+
+  function seleccionarModuloAdminExclusivo(modulo) {
+    if (!esRolAdmin()) {
+      if (typeof notificar === "function") notificar("Acceso restringido a ADMIN", "error");
+      return;
+    }
+    const elegido = (modulo === "IMPORTACION" || modulo === "CONFIGURACION") ? modulo : "NINGUNO";
+    window._moduloAdminActivo = elegido;
+    sincronizarEstadoModuloBackend(elegido);
+    renderizarPanelControlModulosAdmin();
+
+    if (elegido === "IMPORTACION") {
+      if (typeof notificar === "function") notificar("Importaci?n Masiva habilitada (Configuraci?n bloqueada)", "warning");
+      if (typeof window._showTabOriginal === "function") window._showTabOriginal("importacion");
+    } else if (elegido === "CONFIGURACION") {
+      if (typeof notificar === "function") notificar("Configuraci?n habilitada (Importaci?n Masiva bloqueada)", "warning");
+      if (typeof window._showTabOriginal === "function") window._showTabOriginal("configuracion");
+    } else {
+      if (typeof notificar === "function") notificar("M?dulos sensibles bloqueados", "info");
+    }
+  }
+
+  function renderizarPanelControlModulosAdmin() {
+    const tabCfg = document.getElementById("configuracion");
+    if (!tabCfg) return;
+    const bodyCfg = tabCfg.querySelector(".card-body") || tabCfg;
+    let box = document.getElementById("panelControlModulosExclusivos");
+
+    if (!esRolAdmin()) {
+      if (box) box.remove();
+      return;
+    }
+
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "panelControlModulosExclusivos";
+      box.style.cssText = "margin-top:16px;padding:16px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;";
+      bodyCfg.insertBefore(box, bodyCfg.firstChild);
+    }
+
+    const act = window._moduloAdminActivo || "NINGUNO";
+    box.innerHTML = `
+      <div style="font-weight:700;color:#0F172A;margin-bottom:8px;">?? Control Exclusivo de M?dulos Cr?ticos (Solo 1 a la vez)</div>
+      <div style="font-size:0.84rem;color:#475569;margin-bottom:12px;">
+        Estado actual: <strong>${act === "NINGUNO" ? "AMBOS BLOQUEADOS" : act}</strong>. Habilitar uno bloquea autom?ticamente el otro para evitar cambios accidentales en el inventario.
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn ${act === "IMPORTACION" ? "btn-success" : "btn-primary"} btn-sm" onclick="seleccionarModuloAdminExclusivo('IMPORTACION')">
+          ${act === "IMPORTACION" ? "? Importaci?n Masiva ACTIVA" : "Habilitar solo Importaci?n Masiva"}
+        </button>
+        <button type="button" class="btn ${act === "CONFIGURACION" ? "btn-success" : "btn-info"} btn-sm" onclick="seleccionarModuloAdminExclusivo('CONFIGURACION')">
+          ${act === "CONFIGURACION" ? "? Configuraci?n ACTIVA" : "Habilitar solo Configuraci?n"}
+        </button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="seleccionarModuloAdminExclusivo('NINGUNO')">
+          ?? Bloquear Todo
+        </button>
+      </div>
+    `;
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof window.showTab === "function" && !window._showTabOriginal) {
+        window._showTabOriginal = window.showTab;
+        window.showTab = function(tabName, element = null) {
+          const t = String(tabName || "").toLowerCase();
+          if (t === "importacion" || t === "configuracion") {
+            if (!esRolAdmin()) {
+              if (typeof notificar === "function") notificar("Solo el administrador puede acceder a este m?dulo.", "error");
+              return;
+            }
+            if (t === "importacion" && window._moduloAdminActivo !== "IMPORTACION") {
+              if (typeof notificar === "function") notificar("Habilita primero 'Solo Importaci?n Masiva' en Configuraci?n.", "warning");
+              return;
+            }
+            if (t === "configuracion" && window._moduloAdminActivo !== "CONFIGURACION") {
+              // Permitir entrar a Configuraci?n para que el admin pueda habilitar uno de los dos
+            }
+          }
+          const res = window._showTabOriginal.apply(this, arguments);
+          aplicarVisibilidadMenuAdmin();
+          return res;
+        };
+      }
+
+      if (typeof window.arrancarApp === "function" && !window._arrancarAppEnvuelto) {
+        const origArr = window.arrancarApp;
+        window.arrancarApp = function(...args) {
+          const r = origArr.apply(this, args);
+          setTimeout(aplicarVisibilidadMenuAdmin, 120);
+          return r;
+        };
+        window._arrancarAppEnvuelto = true;
+      }
+
+      aplicarVisibilidadMenuAdmin();
+    }, 300);
+  });
+</script>
+
 </body>
 </html>
 
