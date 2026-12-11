@@ -3310,6 +3310,7 @@ table thead th {
 
 <script id="orecom-admin-modulos-exclusivos">
   window._moduloAdminActivo = window._moduloAdminActivo || "NINGUNO";
+  window._permisoImportacionUsuario = window._permisoImportacionUsuario || false;
 
   function esRolAdmin() {
     try {
@@ -3322,8 +3323,6 @@ table thead th {
       return false;
     }
   }
-
-  window._permisoImportacionUsuario = window._permisoImportacionUsuario || false;
 
   async function refrescarPermisoImportacionUsuario() {
     if (esRolAdmin()) {
@@ -3365,7 +3364,6 @@ table thead th {
     renderizarPanelControlModulosAdmin();
   }
 
-
   async function sincronizarEstadoModuloBackend(modulo) {
     try {
       await apiFetch("/api/admin/modulo-activo", {
@@ -3396,104 +3394,8 @@ table thead th {
     }
   }
 
-  function renderizarPanelControlModulosAdmin() {
-    const tabCfg = document.getElementById("configuracion");
-    if (!tabCfg) return;
-    const bodyCfg = tabCfg.querySelector(".card-body") || tabCfg;
-    let box = document.getElementById("panelControlModulosExclusivos");
-
-    if (!esRolAdmin()) {
-      if (box) box.remove();
-      return;
-    }
-
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "panelControlModulosExclusivos";
-      box.style.cssText = "margin-top:16px;padding:16px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;";
-      bodyCfg.insertBefore(box, bodyCfg.firstChild);
-    }
-
-    const act = window._moduloAdminActivo || "NINGUNO";
-    box.innerHTML = `
-      <div style="font-weight:700;color:#0F172A;margin-bottom:8px;">Control Exclusivo de Modulos Criticos (Solo 1 a la vez)</div>
-      <div style="font-size:0.84rem;color:#475569;margin-bottom:12px;">
-        Estado actual: <strong>${act === "NINGUNO" ? "AMBOS BLOQUEADOS" : act}</strong>. Habilitar uno bloquea automaticamente el otro para evitar cambios accidentales en el inventario.
-      </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button type="button" class="btn ${act === "IMPORTACION" ? "btn-success" : "btn-primary"} btn-sm" onclick="seleccionarModuloAdminExclusivo('IMPORTACION')">
-          ${act === "IMPORTACION" ? "Importacion Masiva ACTIVA" : "Habilitar solo Importaci?n Masiva"}
-        </button>
-        <button type="button" class="btn ${act === "CONFIGURACION" ? "btn-success" : "btn-info"} btn-sm" onclick="seleccionarModuloAdminExclusivo('CONFIGURACION')">
-          ${act === "CONFIGURACION" ? "? Configuraci?n ACTIVA" : "Habilitar solo Configuracion"}
-        </button>
-        <button type="button" class="btn btn-danger btn-sm" onclick="seleccionarModuloAdminExclusivo('NINGUNO')">
-          Bloquear Todo
-        </button>
-      </div>
-    `;
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    setTimeout(() => {
-      if (typeof window.showTab === "function" && !window._showTabOriginal) {
-        window._showTabOriginal = window.showTab;
-        window.showTab = function(tabName, element = null) {
-          const t = String(tabName || "").toLowerCase();
-          if (t === "configuracion") {
-            if (!esRolAdmin()) {
-              if (typeof notificar === "function") notificar("Solo el administrador puede acceder a Configuracion.", "error");
-              return;
-            }
-          }
-          if (t === "importacion") {
-            const autorizadoImp = esRolAdmin() || Boolean(window._permisoImportacionUsuario);
-            if (!autorizadoImp) {
-              if (typeof notificar === "function") notificar("No tienes habilitada la Importacion Masiva.", "error");
-              return;
-            }
-            if (esRolAdmin() && window._moduloAdminActivo !== "IMPORTACION" && !window._permisoImportacionUsuario) {
-              if (typeof notificar === "function") notificar("Habilita primero 'Solo Importacion Masiva' en Configuracion.", "warning");
-              return;
-            }
-          }
-            if (t === "importacion" && !esRolAdmin() && !window._permisoImportacionUsuario) {
-              if (typeof notificar === "function") notificar("No tienes habilitada la Importacion Masiva.", "error");
-              return;
-            }
-            if (t === "importacion" && esRolAdmin() && window._moduloAdminActivo !== "IMPORTACION" && !window._permisoImportacionUsuario) {
-              if (typeof notificar === "function") notificar("Habilita primero 'Solo Importacion Masiva' en Configuracion.", "warning");
-              return;
-            }
-            if (t === "configuracion" && window._moduloAdminActivo !== "CONFIGURACION") {
-              // Permitir entrar a Configuraci?n para que el admin pueda habilitar uno de los dos
-            }
-          }
-          const res = window._showTabOriginal.apply(this, arguments);
-          aplicarVisibilidadMenuAdmin();
-          return res;
-        };
-      }
-
-      if (typeof window.arrancarApp === "function" && !window._arrancarAppEnvuelto) {
-        const origArr = window.arrancarApp;
-        window.arrancarApp = function(...args) {
-          const r = origArr.apply(this, args);
-          refrescarPermisoImportacionUsuario().finally(aplicarVisibilidadMenuAdmin);
-          return r;
-        };
-        window._arrancarAppEnvuelto = true;
-      }
-
-      aplicarVisibilidadMenuAdmin();
-    }, 300);
-  });
-</script>
-
-
-<script id="orecom-admin-usuario-importacion">
   async function gestionarPermisoUsuarioImportacion(habilitado) {
-    if (typeof esRolAdmin === "function" && !esRolAdmin()) {
+    if (!esRolAdmin()) {
       if (typeof notificar === "function") notificar("Solo ADMIN puede cambiar este permiso", "error");
       return;
     }
@@ -3519,7 +3421,7 @@ table thead th {
       const lbl = document.getElementById("listaUsuariosImportacionActivos");
       if (lbl && Array.isArray(res.usuarios_habilitados)) {
         lbl.textContent = res.usuarios_habilitados.length
-          ? "Usuarios con importacion activa: " + res.usuarios_habilitados.join(", ")
+          ? "Usuarios con importaci?n activa: " + res.usuarios_habilitados.join(", ")
           : "Ning?n usuario adicional tiene importaci?n activa.";
       }
     } catch (err) {
@@ -3527,40 +3429,96 @@ table thead th {
     }
   }
 
-  function inyectarControlUsuarioImportacion() {
-    const box = document.getElementById("panelControlModulosExclusivos");
-    if (!box || document.getElementById("bloquePermisoUsuarioImportacion")) return;
-    const div = document.createElement("div");
-    div.id = "bloquePermisoUsuarioImportacion";
-    div.style.cssText = "margin-top:14px;padding-top:12px;border-top:1px solid #CBD5E1;";
-    div.innerHTML = `
-      <div style="font-weight:600;color:#0F172A;font-size:0.88rem;margin-bottom:6px;">Habilitar Importacion Masiva a un Usuario Especifico</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <input type="email" id="correoUsuarioImportacion" placeholder="correo@mpfn.gob.pe" style="min-width:220px;padding:6px 10px;">
-        <button type="button" class="btn btn-success btn-sm" onclick="gestionarPermisoUsuarioImportacion(true)">Habilitar a usuario</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="gestionarPermisoUsuarioImportacion(false)">Quitar acceso</button>
+  function renderizarPanelControlModulosAdmin() {
+    const tabCfg = document.getElementById("configuracion");
+    if (!tabCfg) return;
+    const bodyCfg = tabCfg.querySelector(".card-body") || tabCfg;
+    let box = document.getElementById("panelControlModulosExclusivos");
+
+    if (!esRolAdmin()) {
+      if (box) box.remove();
+      return;
+    }
+
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "panelControlModulosExclusivos";
+      box.style.cssText = "margin-bottom:16px;padding:16px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;";
+      bodyCfg.insertBefore(box, bodyCfg.firstChild);
+    }
+
+    const act = window._moduloAdminActivo || "NINGUNO";
+    box.innerHTML = `
+      <div style="font-weight:700;color:#0F172A;margin-bottom:8px;">Control Exclusivo de M?dulos Cr?ticos (Solo 1 a la vez)</div>
+      <div style="font-size:0.84rem;color:#475569;margin-bottom:12px;">
+        Estado actual: <strong>${act === "NINGUNO" ? "AMBOS BLOQUEADOS" : act}</strong>. Habilitar uno bloquea autom?ticamente el otro para evitar cambios accidentales en el inventario.
       </div>
-      <div id="listaUsuariosImportacionActivos" style="font-size:0.8rem;color:#475569;margin-top:6px;">Ning?n usuario adicional tiene importaci?n activa.</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn ${act === "IMPORTACION" ? "btn-success" : "btn-primary"} btn-sm" onclick="seleccionarModuloAdminExclusivo('IMPORTACION')">
+          ${act === "IMPORTACION" ? "? Importaci?n Masiva ACTIVA" : "Habilitar solo Importaci?n Masiva"}
+        </button>
+        <button type="button" class="btn ${act === "CONFIGURACION" ? "btn-success" : "btn-info"} btn-sm" onclick="seleccionarModuloAdminExclusivo('CONFIGURACION')">
+          ${act === "CONFIGURACION" ? "? Configuraci?n ACTIVA" : "Habilitar solo Configuraci?n"}
+        </button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="seleccionarModuloAdminExclusivo('NINGUNO')">
+          Bloquear Todo
+        </button>
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #CBD5E1;">
+        <div style="font-weight:600;color:#0F172A;font-size:0.88rem;margin-bottom:6px;">Habilitar Importaci?n Masiva a un Usuario Espec?fico</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="email" id="correoUsuarioImportacion" placeholder="correo@mpfn.gob.pe" style="min-width:220px;padding:6px 10px;">
+          <button type="button" class="btn btn-success btn-sm" onclick="gestionarPermisoUsuarioImportacion(true)">Habilitar a usuario</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="gestionarPermisoUsuarioImportacion(false)">Quitar acceso</button>
+        </div>
+        <div id="listaUsuariosImportacionActivos" style="font-size:0.8rem;color:#475569;margin-top:6px;">Ning?n usuario adicional tiene importaci?n activa.</div>
+      </div>
     `;
-    box.appendChild(div);
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     setTimeout(() => {
-      inyectarControlUsuarioImportacion();
-      if (typeof window.renderizarPanelControlModulosAdmin === "function" && !window._envueltoPanelUsuarioImp) {
-        const origP = window.renderizarPanelControlModulosAdmin;
-        window.renderizarPanelControlModulosAdmin = function(...args) {
-          const r = origP.apply(this, args);
-          inyectarControlUsuarioImportacion();
+      if (typeof window.showTab === "function" && !window._showTabOriginal) {
+        window._showTabOriginal = window.showTab;
+        window.showTab = function(tabName, element = null) {
+          const t = String(tabName || "").toLowerCase();
+          if (t === "configuracion") {
+            if (!esRolAdmin()) {
+              if (typeof notificar === "function") notificar("Solo el administrador puede acceder a Configuraci?n.", "error");
+              return;
+            }
+          }
+          if (t === "importacion") {
+            const autorizadoImp = esRolAdmin() || Boolean(window._permisoImportacionUsuario);
+            if (!autorizadoImp) {
+              if (typeof notificar === "function") notificar("No tienes habilitada la Importaci?n Masiva.", "error");
+              return;
+            }
+            if (esRolAdmin() && window._moduloAdminActivo !== "IMPORTACION" && !window._permisoImportacionUsuario) {
+              if (typeof notificar === "function") notificar("Habilita primero 'Solo Importaci?n Masiva' en Configuraci?n.", "warning");
+              return;
+            }
+          }
+          const res = window._showTabOriginal.apply(this, arguments);
+          aplicarVisibilidadMenuAdmin();
+          return res;
+        };
+      }
+
+      if (typeof window.arrancarApp === "function" && !window._arrancarAppEnvuelto) {
+        const origArr = window.arrancarApp;
+        window.arrancarApp = function(...args) {
+          const r = origArr.apply(this, args);
+          refrescarPermisoImportacionUsuario().finally(aplicarVisibilidadMenuAdmin);
           return r;
         };
-        window._envueltoPanelUsuarioImp = true;
+        window._arrancarAppEnvuelto = true;
       }
-    }, 450);
+
+      refrescarPermisoImportacionUsuario().finally(aplicarVisibilidadMenuAdmin);
+    }, 300);
   });
 </script>
-
 </body>
 </html>
 
