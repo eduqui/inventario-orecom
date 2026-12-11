@@ -35,7 +35,7 @@ _PNG_BASE64_RESPALDO = (
 
 def _asegurar_escudo_cuadrado() -> Optional[Path]:
     candidatos = [
-        Path("static/escudo_mp.png"),
+        Path("static/escudo_mp1.png"),
         Path("static/escudo.png"),
         Path("plantillas/escudo_mp.png"),
     ]
@@ -43,7 +43,7 @@ def _asegurar_escudo_cuadrado() -> Optional[Path]:
         if c.exists() and c.stat().st_size > 100:
             return c
 
-    destino = Path("static/escudo_mp.png")
+    destino = Path("static/escudo_mp1.png")
     destino.parent.mkdir(parents=True, exist_ok=True)
 
     for url in ESCUDO_URLS:
@@ -84,7 +84,7 @@ def _asegurar_escudo_cuadrado() -> Optional[Path]:
 def _insertar_escudo_en_hoja(ws):
     if len(getattr(ws, "_images", [])) > 0:
         return
-    ruta_escudo = Path("static/escudo_mp.png")
+    ruta_escudo = Path("static/escudo_mp1.png")
     if ruta_escudo.exists() and ruta_escudo.stat().st_size > 1000:
         try:
             img = XLImage(str(ruta_escudo))
