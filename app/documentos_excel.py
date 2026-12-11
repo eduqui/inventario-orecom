@@ -109,7 +109,7 @@ def _resolver_codigo_y_barras(item: BienDocItem, db: Optional[Session] = None) -
     return cod or bar
 
 
-def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: dict, cantidad_bienes: int):
+def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: dict):
     wb = openpyxl.load_workbook(plantilla_path)
     ws = wb.worksheets[0]
 
@@ -123,27 +123,60 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
                 texto = re.sub(r"\{\{[^}]+\}\}", "", texto)
                 cell.value = texto
 
-    # Ajustar ancho de columna B para que quepa "952281170631 - 288248" sin partirse
-    if (ws.column_dimensions["B"].width or 0) < 28:
-        ws.column_dimensions["B"].width = 28
-
-    # Limpiar formulas VLOOKUP sobrantes en filas sin bien y ocultar filas vacias de la tabla
-    max_bienes_visibles = max(1, cantidad_bienes)
-    for idx_fila in range(max_bienes_visibles + 1, 16):
-        r = 24 + idx_fila  # fila 25 es item 1, fila 26 es item 2, etc.
-        if r <= ws.max_row:
-            for c in range(1, 9):
+    # Mantener las 15 filas siempre visibles; solo limpiar formulas VLOOKUP en filas sin bien (30..39)
+    for r in range(25, 40):
+        ws.row_dimensions[r].hidden = False
+        cod_val = str(ws.cell(r, 2).value or "").strip()
+        if not cod_val:
+            for c in range(2, 9):
                 val = ws.cell(r, c).value
                 if isinstance(val, str) and val.startswith("="):
                     ws.cell(r, c).value = ""
-            ws.row_dimensions[r].hidden = True
+        else:
+            # Ajustar fuente en columna B (codigo + barras) y E (modelo) para que quepan en una sola linea
+            c_cod = ws.cell(r, 2)
+            if c_cod.font:
+                c_cod.font = openpyxl.styles.Font(
+                    name=c_cod.font.name or "Arial",
+                    size=9 if len(cod_val) > 15 else (c_cod.font.size or 10),
+                    bold=c_cod.font.bold,
+                    color=c_cod.font.color,
+                )
+            c_mod = ws.cell(r, 5)
+            mod_val = str(c_mod.value or "").strip()
+            if mod_val and c_mod.font and len(mod_val) > 10:
+                c_mod.font = openpyxl.styles.Font(
+                    name=c_mod.font.name or "Arial",
+                    size=8.5,
+                    bold=c_mod.font.bold,
+                    color=c_mod.font.color,
+                )
+
+    # Ajustar titulo largo C3 para que no se corte por los lados
+    if "C3" in ws:
+        c3 = ws["C3"]
+        c3.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center", wrap_text=True)
+        if c3.font:
+            c3.font = openpyxl.styles.Font(
+                name=c3.font.name or "Arial",
+                size=9.5,
+                bold=True,
+                color=c3.font.color,
+            )
+
+    # Limitar area de impresion al recuadro oficial para que no sobresalga fila extra por debajo
+    if ws.max_row >= 58 and "Orden de Salida" in ws.title:
+        ws.print_area = "A1:H58"
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 1
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
 
     escudo = _buscar_escudo_path()
     if escudo and len(getattr(ws, "_images", [])) == 0:
         try:
             img = XLImage(str(escudo))
-            img.width = 70
-            img.height = 70
+            img.width = 72
+            img.height = 72
             ws.add_image(img, "A1")
         except Exception:
             pass
@@ -234,7 +267,7 @@ def api_generar_orden_salida(datos: OrdenSalidaRequest):
     finally:
         db.close()
 
-    _aplicar_plantilla_limpia(plantilla, destino_xlsx, mapa, len(datos.bienes))
+    _aplicar_plantilla_limpia(plantilla, destino_xlsx, mapa)
     pdf_path = _convertir_xlsx_a_pdf(destino_xlsx)
 
     excel_url = f"/api/documentos/descargar/{destino_xlsx.name}"
@@ -277,7 +310,7 @@ def api_generar_transferencia(datos: TransferenciaRequest):
     finally:
         db.close()
 
-    _aplicar_plantilla_limpia(plantilla, destino_xlsx, mapa, len(datos.bienes))
+    _aplicar_plantilla_limpia(plantilla, destino_xlsx, mapa)
     pdf_path = _convertir_xlsx_a_pdf(destino_xlsx)
 
     excel_url = f"/api/documentos/descargar/{destino_xlsx.name}"
