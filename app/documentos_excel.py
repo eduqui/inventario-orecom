@@ -25,7 +25,6 @@ ESCUDO_URLS = [
     "https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Escudo_de_armas_del_Per%C3%BA.svg/240px-Escudo_de_armas_del_Per%C3%BA.svg.png",
 ]
 
-# PNG cuadrado limpio de respaldo (1x1 -> escalado a 64x64 en hoja) si no hay red ni PIL
 _PNG_BASE64_RESPALDO = (
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 )
@@ -194,7 +193,7 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
             if c_cod.font:
                 c_cod.font = openpyxl.styles.Font(
                     name=c_cod.font.name or "Arial",
-                    size=9 if len(cod_val) > 15 else (c_cod.font.size or 10),
+                    size=8.5 if len(cod_val) > 15 else (c_cod.font.size or 10),
                     bold=c_cod.font.bold,
                     color=c_cod.font.color,
                 )
@@ -208,6 +207,7 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
                     color=c_mod.font.color,
                 )
 
+    # Centrar titulo en C3:F6 ajustando fuente y altura para que no se corte a los lados
     if "C3" in ws:
         c3 = ws["C3"]
         if isinstance(c3.value, str):
@@ -216,12 +216,26 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
         if c3.font:
             c3.font = openpyxl.styles.Font(
                 name=c3.font.name or "Arial",
-                size=9,
+                size=8,
                 bold=True,
                 color=c3.font.color,
             )
-        if (ws.row_dimensions[3].height or 0) < 24:
-            ws.row_dimensions[3].height = 24
+        if (ws.row_dimensions[3].height or 0) < 26:
+            ws.row_dimensions[3].height = 26
+
+    # Evitar que "RESPONSABLE DEL TRASLADO" en A14 se recorte
+    if "A14" in ws:
+        a14 = ws["A14"]
+        a14.alignment = openpyxl.styles.Alignment(horizontal="left", vertical="center", wrap_text=True)
+        if a14.font:
+            a14.font = openpyxl.styles.Font(
+                name=a14.font.name or "Arial",
+                size=8.5,
+                bold=a14.font.bold,
+                color=a14.font.color,
+            )
+        if (ws.row_dimensions[14].height or 0) < 24:
+            ws.row_dimensions[14].height = 24
 
     if ws.max_row >= 58 and "Orden de Salida" in ws.title:
         ws.print_area = "A1:H58"
