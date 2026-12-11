@@ -218,39 +218,6 @@ table thead th {
     }
   }
 </style>
-<style id="orecom-doc-bien-estilo-fix">
-  #gridDatosBienOrdenada {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 14px 16px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    align-items: end !important;
-  }
-  #gridDatosBienOrdenada .form-group {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    margin-bottom: 0 !important;
-  }
-  #gridDatosBienOrdenada .form-group input,
-  #gridDatosBienOrdenada .form-group select {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-  }
-  #selectResponsableTraslado {
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-  }
-  @media (max-width: 900px) {
-    #gridDatosBienOrdenada {
-      grid-template-columns: 1fr !important;
-    }
-  }
-</style>
 </head>
 <body>
   <div id="toastContainer"></div>
@@ -3004,224 +2971,78 @@ table thead th {
 <script id="orecom-doc-bien-responsable-fix">
   window._empleadosDocCache = window._empleadosDocCache || [];
 
-  function ordenarCuadrosDatosBien() {
-    const inpDesc = document.getElementById("docDescripcion");
-    const inpUnid = document.getElementById("docUnidad");
-    const inpMod  = document.getElementById("docModelo");
-    const inpCol  = document.getElementById("docColor");
-    const inpEst  = document.getElementById("docEstado");
-    if (!inpDesc || !inpUnid) return;
-
-    const grpDesc = inpDesc.closest(".form-group");
-    const grpUnid = inpUnid.closest(".form-group");
-    const grpMod  = inpMod ? inpMod.closest(".form-group") : null;
-    const grpCol  = inpCol ? inpCol.closest(".form-group") : null;
-    const grpEst  = inpEst ? inpEst.closest(".form-group") : null;
-    const seccionBien = grpDesc ? grpDesc.closest(".section-divider") : null;
-    if (!seccionBien) return;
-
-    let grpSerie = document.getElementById("grpSerieVisibleDoc");
-    if (!grpSerie) {
-      grpSerie = document.createElement("div");
-      grpSerie.id = "grpSerieVisibleDoc";
-      grpSerie.className = "form-group";
-      grpSerie.innerHTML = `<label for="docSerieInput">Serie</label><input id="docSerieInput" type="text" class="form-control" placeholder="Serie del bien">`;
-    }
-
-    [inpDesc, inpUnid, inpMod, inpCol, inpEst].forEach(el => {
-      if (el) {
-        el.classList.add("form-control");
-        el.style.width = "100%";
-        el.style.maxWidth = "100%";
-      }
-    });
-
-    let gridOrdenada = document.getElementById("gridDatosBienOrdenada");
-    if (!gridOrdenada) {
-      gridOrdenada = document.createElement("div");
-      gridOrdenada.id = "gridDatosBienOrdenada";
-      gridOrdenada.className = "form-grid";
-      if (grpDesc && grpDesc.parentElement) {
-        grpDesc.parentElement.insertBefore(gridOrdenada, grpDesc);
-      } else {
-        seccionBien.appendChild(gridOrdenada);
-      }
-    }
-
-    // Fila 1: Descripcion, Marca / Unidad, Serie | Fila 2: Modelo, Color, Estado
-    [grpDesc, grpUnid, grpSerie, grpMod, grpCol, grpEst].filter(Boolean).forEach(g => {
-      g.style.width = "100%";
-      g.style.maxWidth = "100%";
-      gridOrdenada.appendChild(g);
-    });
-
-    Array.from(seccionBien.querySelectorAll(".form-grid")).forEach(fg => {
-      if (fg !== gridOrdenada && fg.children.length === 0) {
-        fg.remove();
-      }
-    });
-
-    const inpSerieVis = document.getElementById("docSerieInput");
-    const inpSerieHid = document.getElementById("docSerie");
-    if (inpSerieVis && !inpSerieVis._syncBound) {
-      inpSerieVis.addEventListener("input", () => {
-        if (inpSerieHid) inpSerieHid.value = inpSerieVis.value;
-      });
-      inpSerieVis._syncBound = true;
-    }
-    if (inpSerieHid && inpSerieVis && inpSerieHid.value && !inpSerieVis.value) {
-      inpSerieVis.value = inpSerieHid.value;
-    }
-  }
-
-  function sincronizarSerieDesdeDatos(obj) {
-    if (!obj || typeof obj !== "object") return;
-    const item = Array.isArray(obj) ? obj[0] : (obj.bien || obj.resultado || obj);
-    if (!item || typeof item !== "object") return;
-
-    const serieVal = String(item.serie || item.SERIE || item.nro_serie || "").trim();
-    const modeloVal = String(item.modelo || item.MODELO || "").trim();
-
-    const inpSerieVis = document.getElementById("docSerieInput");
-    const inpSerieHid = document.getElementById("docSerie");
-    if (serieVal) {
-      if (inpSerieVis) {
-        inpSerieVis.value = serieVal;
-        inpSerieVis.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      if (inpSerieHid) inpSerieHid.value = serieVal;
-    }
-
-    const inpModelo = document.getElementById("docModelo");
-    if (modeloVal && inpModelo) {
-      inpModelo.value = modeloVal;
-      inpModelo.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-  }
-
-  async function obtenerListaPersonalConDni(forzar = false) {
-    if (!forzar && window._empleadosDocCache.length) return window._empleadosDocCache;
-
-    const endpoints = ["/api/personal", "/api/empleados", "/api/usuarios"];
-    const token = localStorage.getItem("token") || localStorage.getItem("access_token") || "";
-    const headers = token ? { "Authorization": `Bearer ${token}` } : {};
-
-    for (const ruta of endpoints) {
-      try {
-        let r = null;
-        if (typeof apiFetch === "function") {
-          r = await apiFetch(ruta);
-        } else {
-          const resp = await fetch(ruta, { headers });
-          if (resp.ok) r = await resp.json();
-        }
-        const arr = Array.isArray(r)
-          ? r
-          : (Array.isArray(r?.personal) ? r.personal : (Array.isArray(r?.items) ? r.items : (Array.isArray(r?.usuarios) ? r.usuarios : [])));
-        if (arr.length) {
-          window._empleadosDocCache = arr.map(p => ({
-            nombre: String(p.nombre || p.nombres || p.responsable || p.email || "").trim(),
-            dni: String(p.dni || p.documento || p.nro_doc || "").trim(),
-            area: String(p.area || p.dependencia || p.oficina || "").trim()
-          })).filter(p => p.nombre);
-          if (window._empleadosDocCache.length) return window._empleadosDocCache;
-        }
-      } catch (_) {}
-    }
-    return window._empleadosDocCache || [];
-  }
-
-  async function configurarComboResponsableYDni(forzar = false) {
+  async function cargarResponsablesConDni() {
     const inpResp = document.getElementById("responsableEntrega");
     const inpDni  = document.getElementById("responsableRecibe");
-    if (!inpResp || !inpResp.parentElement) return;
+    const dl      = document.getElementById("listaPersonal");
+    if (!inpResp) return;
 
-    const lista = await obtenerListaPersonalConDni(forzar);
+    if (!window._empleadosDocCache.length && typeof apiFetch === "function") {
+      for (const ruta of ["/api/personal", "/api/empleados", "/api/usuarios"]) {
+        try {
+          const r = await apiFetch(ruta);
+          const arr = Array.isArray(r)
+            ? r
+            : (Array.isArray(r?.personal) ? r.personal : (Array.isArray(r?.items) ? r.items : (Array.isArray(r?.usuarios) ? r.usuarios : [])));
+          if (arr.length) {
+            window._empleadosDocCache = arr.map(p => ({
+              nombre: String(p.nombre || p.nombres || p.responsable || p.email || "").trim(),
+              dni: String(p.dni || p.documento || p.nro_doc || "").trim(),
+              area: String(p.area || p.dependencia || p.oficina || "").trim()
+            })).filter(p => p.nombre);
+            if (window._empleadosDocCache.length) break;
+          }
+        } catch (_) {}
+      }
+    }
+
+    const lista = window._empleadosDocCache || [];
+    if (dl && lista.length) {
+      dl.innerHTML = lista.map(p => `<option value="${p.nombre.replace(/"/g, "&quot;")}">${p.dni ? `${p.nombre} (${p.dni})` : p.nombre}</option>`).join("");
+    }
+
     const grp = inpResp.closest(".form-group") || inpResp.parentElement;
-
     let sel = document.getElementById("selectResponsableTraslado");
-    if (!sel) {
+    if (!sel && lista.length && grp) {
       sel = document.createElement("select");
       sel.id = "selectResponsableTraslado";
-      sel.className = "form-control";
+      sel.style.width = "100%";
+      sel.style.marginTop = "6px";
       inpResp.style.display = "none";
       grp.appendChild(sel);
     }
 
-    const opciones = [`<option value="">-- Seleccione responsable --</option>`];
-    const vistos = new Set();
-    lista.forEach(p => {
-      const key = p.nombre.toLowerCase();
-      if (vistos.has(key)) return;
-      vistos.add(key);
-      opciones.push(`<option value="${p.nombre.replace(/"/g, "&quot;")}" data-dni="${p.dni.replace(/"/g, "&quot;")}" data-area="${p.area.replace(/"/g, "&quot;")}">${p.nombre}${p.dni ? ` ? DNI: ${p.dni}` : ""}</option>`);
-    });
-    if (inpResp.value && !vistos.has(inpResp.value.trim().toLowerCase())) {
-      opciones.push(`<option value="${inpResp.value.replace(/"/g, "&quot;")}" data-dni="${(inpDni?.value || "").replace(/"/g, "&quot;")}">${inpResp.value}</option>`);
-    }
-    sel.innerHTML = opciones.join("");
-    if (inpResp.value) sel.value = inpResp.value;
-
-    const alSeleccionar = async () => {
-      const opt = sel.options[sel.selectedIndex];
-      const elegido = (sel.value || "").trim();
-      inpResp.value = elegido;
-      inpResp.dispatchEvent(new Event("input", { bubbles: true }));
-      inpResp.dispatchEvent(new Event("change", { bubbles: true }));
-
-      let dniHallado = (opt && opt.dataset && opt.dataset.dni) || "";
-      let areaHallada = (opt && opt.dataset && opt.dataset.area) || "";
-
-      if (!dniHallado && elegido) {
-        const hit = lista.find(x => x.nombre.toLowerCase() === elegido.toLowerCase());
-        if (hit) {
-          dniHallado = hit.dni;
-          areaHallada = hit.area;
-        }
-      }
-
-      if (inpDni) {
-        inpDni.value = dniHallado;
-        inpDni.dispatchEvent(new Event("input", { bubbles: true }));
-        inpDni.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      const inpArea = document.getElementById("areaDestino");
-      if (inpArea && areaHallada && !inpArea.value.trim()) {
-        inpArea.value = areaHallada;
-        inpArea.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
-    };
-
-    if (!sel._enlazadoComboResp) {
-      sel.addEventListener("change", alSeleccionar);
-      sel.addEventListener("focus", () => {
-        if (sel.options.length <= 1) configurarComboResponsableYDni(true);
+    if (sel && lista.length) {
+      const opts = [`<option value="">-- Seleccione responsable --</option>`];
+      const vistos = new Set();
+      lista.forEach(p => {
+        const k = p.nombre.toLowerCase();
+        if (vistos.has(k)) return;
+        vistos.add(k);
+        opts.push(`<option value="${p.nombre.replace(/"/g, "&quot;")}" data-dni="${p.dni.replace(/"/g, "&quot;")}" data-area="${p.area.replace(/"/g, "&quot;")}">${p.nombre}${p.dni ? ` (${p.dni})` : ""}</option>`);
       });
-      sel._enlazadoComboResp = true;
+      sel.innerHTML = opts.join("");
+
+      if (!sel._enlazado) {
+        sel.addEventListener("change", () => {
+          const opt = sel.options[sel.selectedIndex];
+          inpResp.value = sel.value || "";
+          const dniVal = (opt && opt.dataset && opt.dataset.dni) || "";
+          const areaVal = (opt && opt.dataset && opt.dataset.area) || "";
+          if (inpDni && dniVal) inpDni.value = dniVal;
+          const inpArea = document.getElementById("areaDestino");
+          if (inpArea && areaVal && !inpArea.value.trim()) inpArea.value = areaVal;
+          inpResp.dispatchEvent(new Event("change", { bubbles: true }));
+          if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
+        });
+        sel._enlazado = true;
+      }
     }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    ordenarCuadrosDatosBien();
-    configurarComboResponsableYDni(true);
-    setTimeout(() => {
-      ordenarCuadrosDatosBien();
-      configurarComboResponsableYDni(true);
-    }, 800);
-
-    if (typeof window.apiFetch === "function" && !window.apiFetch._envueltoSerieModDoc) {
-      const orig = window.apiFetch;
-      const wrapped = async function(url, opts = {}) {
-        const res = await orig.call(this, url, opts);
-        if (typeof url === "string" && (url.includes("/api/bienes/") || url.includes("buscar"))) {
-          sincronizarSerieDesdeDatos(res);
-        }
-        return res;
-      };
-      wrapped._envueltoSerieModDoc = true;
-      window.apiFetch = wrapped;
-    }
+    cargarResponsablesConDni();
+    setTimeout(cargarResponsablesConDni, 700);
   });
 </script>
 </body>
