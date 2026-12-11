@@ -1724,7 +1724,7 @@ table thead th {
       const cuerpo = rows.map(r => {
         const estadoBadge = r.en_inventario
           ? `<span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:10px;font-weight:600;font-size:12px;">? EN INVENTARIO (${r.estado || "ACTIVO"})</span>`
-          : `<span style="background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:10px;font-weight:600;font-size:12px;">?? NO EN INVENTARIO (BASE MATRIZ)</span>`;
+          : `<span style="background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:10px;font-weight:600;font-size:12px;">⚠️ NO EN INVENTARIO (BASE MATRIZ)</span>`;
 
         const codigoMostrar = r.codigo || r.codigo_barras || "-";
         const fichaBtn = r.en_inventario && r.codigo
@@ -2548,6 +2548,13 @@ table thead th {
   window._loteBusquedaItems = window._loteBusquedaItems || [];
   window._ultimosResultadosBusqueda = window._ultimosResultadosBusqueda || [];
 
+  function limpiarTextoEstadoBusqueda(raw) {
+    return String(raw || "")
+      .replace(/^\?\?\s*/, "")
+      .replace(/^\?\s*/, "")
+      .trim();
+  }
+
   function obtenerTarjetaDeBuscarTexto() {
     const inp = document.getElementById("buscarTexto");
     if (!inp) return null;
@@ -2625,6 +2632,8 @@ table thead th {
       const full0 = (tds[0].innerText || tds[0].textContent || "").trim();
       const cbMatch = full0.match(/CB:\s*([^\s\n]+)/i);
       const codigoLimpio = raw0.replace(/CB:.*$/i, "").trim().split(/\s+/)[0] || "";
+      const estLimpio = limpiarTextoEstadoBusqueda(tds[5]?.textContent || "ACTIVO");
+      const esMatriz = /NO EN INVENTARIO|MATRIZ|CAT[A?]LOGO/i.test(estLimpio);
       return {
         codigo: codigoLimpio,
         codigo_barras: cbMatch ? cbMatch[1].trim() : "",
@@ -2632,7 +2641,9 @@ table thead th {
         serie: (tds[2]?.textContent || "").trim(),
         marca: (tds[3]?.textContent || "").trim(),
         ubicacion: (tds[4]?.textContent || "").trim(),
-        estado: (tds[5]?.textContent || "ACTIVO").trim()
+        estado: estLimpio,
+        en_inventario: !esMatriz,
+        esCatalogoMatriz: esMatriz
       };
     }).filter(x => x && x.codigo);
   }
@@ -2684,7 +2695,7 @@ table thead th {
               const nom = String(item.nombre || item.descripcion || "\u2014").trim();
               const ser = String(item.serie || "\u2014").trim();
               const marcaUbi = [item.marca || item.unidad || "", item.ubicacion || item.grupo || ""].filter(Boolean).join(" / ") || "\u2014";
-              const est = String(item.estado || (item.en_inventario === false ? "MATRIZ / CAT\u00c1LOGO" : "ACTIVO")).trim();
+              const est = limpiarTextoEstadoBusqueda(item.estado || (item.en_inventario === false ? "NO EN INVENTARIO (BASE MATRIZ)" : "ACTIVO"));
               const propRaw = String(item.propietario || item.usuario || "").trim();
               const propCorto = propRaw ? (propRaw.includes("@") ? propRaw.split("@")[0] : propRaw) : "";
               return `
@@ -2722,6 +2733,21 @@ table thead th {
     }
   }
 
+  async function registrarDesdeMatrizSiNoExiste(item, emailActual) {
+    const codigo = String(item.codigo || "").replace(/CB:.*$/i, "").trim().toUpperCase();
+    const payload = {
+      codigo: codigo,
+      codigo_barras: item.codigo_barras || item.codigoBarras || null,
+      nombre: item.nombre || item.descripcion || codigo,
+      serie: item.serie || "S/S",
+      unidad: item.marca || item.unidad || "UNIDAD",
+      grupo: item.ubicacion || item.grupo || "GENERAL",
+      modelo: item.modelo || null,
+      propietario: emailActual || null
+    };
+    await apiFetch("/api/bienes", { method: "POST", body: JSON.stringify(payload) });
+  }
+
   async function agregarBienAMiInventarioDesdeBusqueda(idx) {
     const item = (window._ultimosResultadosBusqueda || [])[idx];
     if (!item) return;
@@ -2730,8 +2756,9 @@ table thead th {
 
     const emailActual = String((typeof miEmail === "function" && miEmail()) || (window.sesionActual && window.sesionActual.email) || "").trim().toLowerCase();
     const propActual = String(item.propietario || item.usuario || "").trim().toLowerCase();
+    const esNoEnInv = item.en_inventario === false || item.esCatalogoMatriz || /NO EN INVENTARIO|MATRIZ/i.test(String(item.estado || ""));
 
-    if (propActual && emailActual && propActual === emailActual && item.en_inventario !== false) {
+    if (!esNoEnInv && propActual && emailActual && propActual === emailActual) {
       if (typeof notificar === "function") {
         notificar(`El bien ${codigo} ya est\u00e1 en tu inventario.`, "info");
       }
@@ -2739,24 +2766,19 @@ table thead th {
     }
 
     try {
-      if (item.en_inventario === false || item.esCatalogoMatriz) {
-        const payload = {
-          codigo: codigo,
-          codigo_barras: item.codigo_barras || item.codigoBarras || null,
-          nombre: item.nombre || item.descripcion || codigo,
-          serie: item.serie || "S/S",
-          unidad: item.marca || item.unidad || "UNIDAD",
-          grupo: item.ubicacion || item.grupo || "GENERAL",
-          modelo: item.modelo || null,
-          propietario: emailActual || null
-        };
-        await apiFetch("/api/bienes", { method: "POST", body: JSON.stringify(payload) });
+      if (esNoEnInv) {
+        await registrarDesdeMatrizSiNoExiste(item, emailActual);
+        item.en_inventario = true;
+        item.esCatalogoMatriz = false;
+        item.estado = "ACTIVO";
+        item.propietario = emailActual;
         if (typeof notificar === "function") notificar(`Bien ${codigo} agregado a tu inventario`, "success");
       } else {
         await apiFetch(`/api/bienes/${encodeURIComponent(codigo)}`, {
           method: "PUT",
           body: JSON.stringify({ propietario: emailActual })
         });
+        item.propietario = emailActual;
         if (typeof notificar === "function") notificar(`Bien ${codigo} asignado a tu inventario`, "success");
       }
       if (typeof mostrarStock === "function") mostrarStock();
@@ -2772,12 +2794,20 @@ table thead th {
     const codigo = String(item.codigo || "").replace(/CB:.*$/i, "").trim().toUpperCase();
     if (!codigo) return;
 
+    const estLimpio = limpiarTextoEstadoBusqueda(item.estado || "ACTIVO");
+    const esNoEnInv = item.en_inventario === false || item.esCatalogoMatriz || /NO EN INVENTARIO|MATRIZ/i.test(estLimpio);
+
     if (!window._loteBusquedaItems.some(x => x.codigo === codigo)) {
       window._loteBusquedaItems.push({
         codigo: codigo,
+        codigo_barras: item.codigo_barras || item.codigoBarras || "",
         nombre: item.nombre || item.descripcion || "",
         serie: item.serie || "",
-        estadoActual: item.estado || "ACTIVO"
+        marca: item.marca || item.unidad || "UNIDAD",
+        ubicacion: item.ubicacion || item.grupo || "GENERAL",
+        modelo: item.modelo || "",
+        estadoActual: estLimpio,
+        esNoEnInv: esNoEnInv
       });
     }
     renderizarBandejaLoteBusqueda();
@@ -2822,7 +2852,7 @@ table thead th {
                 <td><strong>${b.codigo}</strong></td>
                 <td>${b.nombre || "\u2014"}</td>
                 <td>${b.serie || "\u2014"}</td>
-                <td>${b.estadoActual || "\u2014"}</td>
+                <td>${limpiarTextoEstadoBusqueda(b.estadoActual) || "\u2014"}</td>
                 <td><button type="button" class="btn btn-danger btn-sm" onclick="quitarDelLoteBusqueda('${b.codigo}')">&#10005;</button></td>
               </tr>
             `).join("")}
@@ -2840,10 +2870,21 @@ table thead th {
     }
     const tipo = (document.getElementById("tipoAccionLote")?.value || "SALIDA").toUpperCase();
     const nuevoProp = (document.getElementById("destinoTransferenciaLote")?.value || "").trim();
+    const emailActual = String((typeof miEmail === "function" && miEmail()) || (window.sesionActual && window.sesionActual.email) || "").trim().toLowerCase();
 
     let okCount = 0;
     for (const b of lote) {
       try {
+        // Si venia de Base Matriz (no existia en tabla bienes), crearlo primero para que exista antes del movimiento
+        if (b.esNoEnInv) {
+          try {
+            await registrarDesdeMatrizSiNoExiste(b, emailActual);
+          } catch (eReg) {
+            // Si ya existia en bienes, continuar con el movimiento
+            if (!/ya existe/i.test(String(eReg.message || ""))) throw eReg;
+          }
+        }
+
         const bodyMov = {
           codigo_bien: b.codigo,
           tipo: tipo,
