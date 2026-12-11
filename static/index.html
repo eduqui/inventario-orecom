@@ -3165,6 +3165,62 @@ table thead th {
     }
   });
 </script>
+<script id="orecom-agregar-bien-fix">
+  window.agregarBienALista = function() {
+    if (!Array.isArray(window.bienesLista)) {
+      window.bienesLista = [];
+    }
+    const getVal = (id) => {
+      const el = document.getElementById(id);
+      return el ? String(el.value || "").trim() : "";
+    };
+
+    const codOculto = getVal("docCodigo").toUpperCase();
+    const codInput = getVal("codigoDocumento").toUpperCase();
+    const desc = getVal("docDescripcion");
+    const serie = getVal("docSerieInput") || getVal("docSerie");
+    const unidad = getVal("docUnidad");
+    const modelo = getVal("docModelo");
+    const color = getVal("docColor");
+    const estado = getVal("docEstado");
+
+    const codigoFinal = codInput || codOculto;
+    if (!codigoFinal && !desc) {
+      if (typeof notificar === "function") notificar("Ingrese c?digo o descripci?n del bien", "warning");
+      return;
+    }
+
+    if (codigoFinal && window.bienesLista.some(b => String(b.codigo || "").toUpperCase() === codigoFinal)) {
+      if (typeof notificar === "function") notificar("Ese bien ya est? en la lista", "warning");
+      return;
+    }
+
+    window.bienesLista.push({
+      codigo: codigoFinal,
+      descripcion: desc || "Bien patrimonial",
+      serie: serie,
+      unidad: unidad,
+      modelo: modelo,
+      color: color,
+      estado: estado
+    });
+
+    ["codigoDocumento", "docCodigo", "docDescripcion", "docSerieInput", "docSerie", "docUnidad", "docModelo", "docColor", "docEstado"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+
+    const panel = document.getElementById("bienEncontrado");
+    if (panel) {
+      panel.style.display = "none";
+      panel.innerHTML = "";
+    }
+
+    if (typeof renderizarListaBienes === "function") renderizarListaBienes();
+    if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
+    if (typeof notificar === "function") notificar("Bien agregado a la lista", "success");
+  };
+</script>
 </body>
 </html>
 
