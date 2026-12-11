@@ -2548,37 +2548,16 @@ table thead th {
   window._loteBusquedaItems = window._loteBusquedaItems || [];
   window._ultimosResultadosBusqueda = window._ultimosResultadosBusqueda || [];
 
-  function obtenerContenedorDestinoBusqueda() {
-    const inputs = Array.from(document.querySelectorAll("input"));
-    const inpBusq = inputs.find(i =>
-      /c\u00f3digo|codigo|descripci\u00f3n|descripcion|serie/i.test(i.placeholder || "") &&
-      i.offsetParent !== null
-    ) || inputs.find(i => /c\u00f3digo|codigo|descripci\u00f3n|descripcion|serie/i.test(i.placeholder || ""));
-
-    if (inpBusq) {
-      const seccion = inpBusq.closest("section, .tab-pane, .page, .content, main");
-      const card = inpBusq.closest(".card");
-      if (seccion && seccion !== document.body) {
-        return { host: seccion, anchor: card || inpBusq.parentElement };
-      }
-      if (card && card.parentElement) {
-        return { host: card.parentElement, anchor: card };
-      }
-    }
-
-    const btnBuscar = Array.from(document.querySelectorAll("button")).find(b =>
-      /^buscar$/i.test((b.textContent || "").trim())
-    );
-    if (btnBuscar && btnBuscar.closest(".card") && btnBuscar.closest(".card").parentElement) {
-      const card = btnBuscar.closest(".card");
-      return { host: card.parentElement, anchor: card };
-    }
-    return null;
+  function obtenerTarjetaDeBuscarTexto() {
+    const inp = document.getElementById("buscarTexto");
+    if (!inp) return null;
+    return inp.closest(".card") || inp.parentElement;
   }
 
   function asegurarPanelesBusqueda() {
-    const target = obtenerContenedorDestinoBusqueda();
-    if (!target || !target.host) return null;
+    const anchor = obtenerTarjetaDeBuscarTexto();
+    if (!anchor || !anchor.parentElement) return null;
+    const host = anchor.parentElement;
 
     let panelSup = document.getElementById("panelResultadosBusquedaLote");
     if (!panelSup) {
@@ -2624,43 +2603,65 @@ table thead th {
       `;
     }
 
-    if (target.anchor && target.anchor.parentElement === target.host) {
-      if (panelSup.parentElement !== target.host || panelSup.previousElementSibling !== target.anchor) {
-        target.host.insertBefore(panelSup, target.anchor.nextSibling);
-      }
-      if (panelInf.parentElement !== target.host || panelInf.previousElementSibling !== panelSup) {
-        target.host.insertBefore(panelInf, panelSup.nextSibling);
-      }
-    } else {
-      if (panelSup.parentElement !== target.host) target.host.appendChild(panelSup);
-      if (panelInf.parentElement !== target.host) target.host.appendChild(panelInf);
+    if (panelSup.parentElement !== host || panelSup.previousElementSibling !== anchor) {
+      host.insertBefore(panelSup, anchor.nextSibling);
+    }
+    if (panelInf.parentElement !== host || panelInf.previousElementSibling !== panelSup) {
+      host.insertBefore(panelInf, panelSup.nextSibling);
     }
 
     return { panelSup, panelInf };
   }
 
-  function extraerListaResultados(data) {
-    if (Array.isArray(data)) return data;
-    if (data && Array.isArray(data.resultados)) return data.resultados;
-    if (data && Array.isArray(data.items)) return data.items;
-    if (data && Array.isArray(data.bienes)) return data.bienes;
-    if (data && data.encontrado) return [data];
-    return [];
+  function extraerItemsDesdeDOMBusqueda() {
+    const anchor = obtenerTarjetaDeBuscarTexto();
+    if (!anchor) return [];
+    const rows = Array.from(anchor.querySelectorAll("table tbody tr"));
+    return rows.map(tr => {
+      const tds = Array.from(tr.querySelectorAll("td"));
+      if (!tds.length) return null;
+      const raw0 = (tds[0].textContent || "").trim();
+      const partes0 = raw0.split(/\s+/);
+      const codigo = partes0[0] || "";
+      const cbMatch = raw0.match(/CB:\s*(\S+)/i);
+      return {
+        codigo: codigo,
+        codigo_barras: cbMatch ? cbMatch[1] : "",
+        nombre: (tds[1]?.textContent || "").trim(),
+        serie: (tds[2]?.textContent || "").trim(),
+        marca: (tds[3]?.textContent || "").trim(),
+        ubicacion: (tds[4]?.textContent || "").trim(),
+        estado: (tds[5]?.textContent || "ACTIVO").trim()
+      };
+    }).filter(x => x && x.codigo);
   }
 
   function renderizarCuadroResultadosBusqueda(data) {
     const paneles = asegurarPanelesBusqueda();
     if (!paneles) return;
 
-    const lista = extraerListaResultados(data);
-    window._ultimosResultadosBusqueda = lista;
-    const badge = document.getElementById("contadorResultadosBusqueda");
-    const cuerpo = document.getElementById("cuerpoResultadosBusquedaLote");
-    if (badge) badge.textContent = `${lista.length} encontrado${lista.length === 1 ? "" : "s"}`;
-    if (!cuerpo) return;
+    let lista = [];
+    if (Array.isArray(data)) lista = data;
+    else if (data && Array.isArray(data.resultados)) lista = data.resultados;
+    else if (data && Array.isArray(data.items)) lista = data.items;
+    else if (data && Array.isArray(data.bienes)) lista = data.bienes;
+    else if (data && (data.codigo || data.encontrado)) lista = [data];
 
     if (!lista.length) {
-      cuerpo.innerHTML = `<div class="message warning">No se encontraron bienes con ese criterio.</div>`;
+      lista = extraerItemsDesdeDOMBusqueda();
+    }
+    if (lista.length) {
+      window._ultimosResultadosBusqueda = lista;
+    }
+
+    const badge = document.getElementById("contadorResultadosBusqueda");
+    const cuerpo = document.getElementById("cuerpoResultadosBusquedaLote");
+    const items = window._ultimosResultadosBusqueda || [];
+    if (badge) badge.textContent = `${items.length} encontrado${items.length === 1 ? "" : "s"}`;
+    if (!cuerpo) return;
+
+    if (!items.length) {
+      cuerpo.innerHTML = `<div class="message warning">Busca o escanea un c\u00f3digo, serie o descripci\u00f3n para listar bienes y decidir si agregarlos a tu inventario, enviarlos a salida/transferencia/baja o dejarlos solo en consulta.</div>`;
       return;
     }
 
@@ -2678,7 +2679,7 @@ table thead th {
             </tr>
           </thead>
           <tbody>
-            ${lista.map((item, idx) => {
+            ${items.map((item, idx) => {
               const cod = String(item.codigo || item.id || "").trim();
               const nom = String(item.nombre || item.descripcion || "\u2014").trim();
               const ser = String(item.serie || "\u2014").trim();
@@ -2867,40 +2868,43 @@ table thead th {
     }
   }
 
-  function envolverApiFetchSiExiste() {
-    if (typeof window.apiFetch === "function" && !window.apiFetch._envueltoBusqueda) {
-      const origFetch = window.apiFetch;
-      const wrapped = async function(url, opts = {}) {
-        const res = await origFetch.call(this, url, opts);
-        if (typeof url === "string" && (url.includes("/api/bienes/busqueda-global") || url.includes("/api/bienes/buscar-referencia"))) {
-          renderizarCuadroResultadosBusqueda(res);
-        }
-        return res;
-      };
-      wrapped._envueltoBusqueda = true;
-      window.apiFetch = wrapped;
-    }
-  }
-
-  function refrescarVistaBusqueda() {
+  function engancharFuncionesBusqueda() {
     asegurarPanelesBusqueda();
-    envolverApiFetchSiExiste();
-    if (window._ultimosResultadosBusqueda && window._ultimosResultadosBusqueda.length) {
-      renderizarCuadroResultadosBusqueda(window._ultimosResultadosBusqueda);
-    } else {
-      renderizarBandejaLoteBusqueda();
+    if (typeof window.showTab === "function" && !window.showTab._envueltoLote) {
+      const origTab = window.showTab;
+      const wrappedTab = function(tabName, el) {
+        const r = origTab.apply(this, arguments);
+        if (String(tabName).toLowerCase() === "buscar") {
+          setTimeout(() => {
+            asegurarPanelesBusqueda();
+            renderizarCuadroResultadosBusqueda(window._ultimosResultadosBusqueda || []);
+            renderizarBandejaLoteBusqueda();
+          }, 80);
+        }
+        return r;
+      };
+      wrappedTab._envueltoLote = true;
+      window.showTab = wrappedTab;
+    }
+
+    if (typeof window.buscarProducto === "function" && !window.buscarProducto._envueltoLote) {
+      const origBusq = window.buscarProducto;
+      const wrappedBusq = async function(...args) {
+        const r = await origBusq.apply(this, args);
+        setTimeout(() => {
+          renderizarCuadroResultadosBusqueda(r);
+        }, 120);
+        return r;
+      };
+      wrappedBusq._envueltoLote = true;
+      window.buscarProducto = wrappedBusq;
     }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    refrescarVistaBusqueda();
-    setTimeout(refrescarVistaBusqueda, 600);
-    document.addEventListener("click", (ev) => {
-      const el = ev.target.closest("a, button, .nav-item, .menu-item");
-      if (el && /buscar/i.test(el.textContent || "")) {
-        setTimeout(refrescarVistaBusqueda, 150);
-      }
-    });
+    engancharFuncionesBusqueda();
+    setTimeout(engancharFuncionesBusqueda, 400);
+    setTimeout(engancharFuncionesBusqueda, 1200);
   });
 </script>
 </body>
