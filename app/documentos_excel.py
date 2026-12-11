@@ -32,6 +32,7 @@ _PNG_BASE64_RESPALDO = (
 
 def _asegurar_escudo_cuadrado() -> Optional[Path]:
     candidatos = [
+        Path("static/escudo_mp.jpg"),
         Path("static/escudo_mp.png"),
         Path("static/escudo_mp.jpg"),
         Path("static/escudo.png"),
@@ -87,7 +88,7 @@ def _insertar_escudo_en_hoja(ws):
         img = XLImage(str(ruta_escudo))
         img.width = 64
         img.height = 64
-        ws.add_image(img, "B1")
+        ws.add_image(img, "A1")
     except Exception:
         pass
 
