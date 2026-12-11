@@ -2380,102 +2380,39 @@ table thead th {
     }, 400);
   });
 </script>
-<script id="orecom-materiales-orden-columnas">
-  window._matIdAdjuntoRapido = null;
+<script id="orecom-orden-tarjetas-inventario">
+  function ordenarTarjetasInventario() {
+    const resumen = document.getElementById("cardResumenInventario");
+    const stockCont = document.getElementById("stockTable");
+    if (!resumen || !stockCont) return;
+    const cardInventario = stockCont.closest(".card");
+    if (!cardInventario || !cardInventario.parentNode) return;
 
-  function asegurarInputsRapidosMaterial() {
-    if (!document.getElementById("inputFotoRapidaMat")) {
-      const inpFoto = document.createElement("input");
-      inpFoto.type = "file";
-      inpFoto.id = "inputFotoRapidaMat";
-      inpFoto.accept = "image/*";
-      inpFoto.capture = "environment";
-      inpFoto.style.display = "none";
-      inpFoto.addEventListener("change", manejarArchivoRapidoMaterial);
-      document.body.appendChild(inpFoto);
-    }
-    if (!document.getElementById("inputDocRapidoMat")) {
-      const inpDoc = document.createElement("input");
-      inpDoc.type = "file";
-      inpDoc.id = "inputDocRapidoMat";
-      inpDoc.accept = ".pdf,.doc,.docx,.jpg,.jpeg,.png,.rar,.zip";
-      inpDoc.style.display = "none";
-      inpDoc.addEventListener("change", manejarArchivoRapidoMaterial);
-      document.body.appendChild(inpDoc);
+    // Si resumen esta despues de cardInventario, moverlo justo antes de cardInventario
+    if (cardInventario.parentNode === resumen.parentNode) {
+      const hijos = Array.from(cardInventario.parentNode.children);
+      if (hijos.indexOf(resumen) > hijos.indexOf(cardInventario)) {
+        cardInventario.parentNode.insertBefore(resumen, cardInventario);
+      }
     }
   }
 
-  function dispararSubidaRapidaMaterial(idMat, tipo) {
-    asegurarInputsRapidosMaterial();
-    window._matIdAdjuntoRapido = idMat;
-    const inp = document.getElementById(tipo === "foto" ? "inputFotoRapidaMat" : "inputDocRapidoMat");
-    if (inp) {
-      inp.value = "";
-      inp.click();
-    }
-  }
-
-  async function manejarArchivoRapidoMaterial(event) {
-    const file = event.target.files && event.target.files[0];
-    const idMat = window._matIdAdjuntoRapido;
-    if (!file || !idMat) return;
-
-    const lista = Array.isArray(window.listaMaterialesModule) ? window.listaMaterialesModule : [];
-    const mat = lista.find(r => String(Array.isArray(r) ? r[0] : (r.id || "")) === String(idMat));
-
-    try {
-      const base64Obj = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = e => resolve({
-          base64: String(e.target.result || "").split(",")[1] || "",
-          nombre: file.name,
-          mimeType: file.type
-        });
-        reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
-        reader.readAsDataURL(file);
-      });
-
-      const esFoto = file.type.startsWith("image/") || event.target.id === "inputFotoRapidaMat";
-      const payload = {
-        id: idMat,
-        descripcion: Array.isArray(mat) ? (mat[1] || "") : (mat?.descripcion || ""),
-        marca: Array.isArray(mat) ? (mat[2] || "") : (mat?.marca || ""),
-        modelo: Array.isArray(mat) ? (mat[3] || "") : (mat?.modelo || ""),
-        unidad: Array.isArray(mat) ? (mat[4] || "UNIDAD") : (mat?.unidad || "UNIDAD"),
-        stock: Number(Array.isArray(mat) ? (mat[5] ?? 0) : (mat?.stock ?? 0)),
-        nombreDoc: Array.isArray(mat) ? (mat[8] || "") : (mat?.documento || ""),
-        estado: Array.isArray(mat) ? (mat[6] || "ACTIVO") : (mat?.estado || "ACTIVO"),
-        usuario: (typeof miEmail === "function" && miEmail()) || ""
+  document.addEventListener("DOMContentLoaded", () => {
+    ordenarTarjetasInventario();
+    setTimeout(ordenarTarjetasInventario, 400);
+    if (typeof window.mostrarStock === "function" && !window._envueltoOrdenStock) {
+      const origMostrar = window.mostrarStock;
+      window.mostrarStock = async function(...args) {
+        const r = await origMostrar.apply(this, args);
+        ordenarTarjetasInventario();
+        return r;
       };
-
-      if (esFoto) {
-        payload.fotoBase64 = base64Obj.base64;
-        payload.fotoNombre = base64Obj.nombre;
-      } else {
-        payload.documentosAdjuntos = [base64Obj];
-        payload.archivo = "data:" + (base64Obj.mimeType || "application/octet-stream") + ";base64," + base64Obj.base64;
-        payload.nombreArchivo = base64Obj.nombre;
-      }
-
-      if (typeof apiFetch === "function") {
-        await apiFetch("/api/materiales", { method: "POST", body: JSON.stringify(payload) });
-      } else if (typeof google !== "undefined" && google.script && google.script.run) {
-        await new Promise((resolve, reject) => {
-          google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).guardarMaterial(payload);
-        });
-      }
-
-      if (typeof notificar === "function") {
-        notificar(esFoto ? "Fotograf\u00eda guardada en el material" : "Documento adjuntado al material", "success");
-      }
-      if (typeof cargarMateriales === "function") cargarMateriales();
-    } catch (err) {
-      if (typeof notificar === "function") notificar("Error al subir archivo: " + err.message, "error");
+      window._envueltoOrdenStock = true;
     }
-  }
-
+  });
+</script>
+<script id="orecom-materiales-orden-columnas">
   function ordenarColumnasMateriales() {
-    asegurarInputsRapidosMaterial();
     const cont = document.getElementById("tablaMateriales");
     if (!cont) return;
     const tabla = cont.querySelector("table");
@@ -2555,22 +2492,19 @@ table thead th {
         ? `<span class="badge badge-info" title="${rawProp || propCorto}">&#128100; ${propCorto}</span>`
         : propCorto;
 
+      // Solo boton para VER fotografia si existe; si no, guion
       const fotoHtml = fotoUrl
-        ? `<div style="display:flex;gap:4px;align-items:center;">
-             <button type="button" class="btn btn-info btn-sm" onclick="verFotoMaterial('${idMat}')" title="Ver fotograf\u00eda">&#128247;</button>
-             <button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'foto')" title="Cambiar fotograf\u00eda">&#128247;+</button>
-           </div>`
-        : `<button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'foto')" title="Subir fotograf\u00eda">&#128247;+</button>`;
+        ? `<button type="button" class="btn btn-info btn-sm" onclick="verFotoMaterial('${idMat}')" title="Ver fotograf\u00eda">&#128247;</button>`
+        : "\u2014";
 
-      const linksDoc = urlsDoc.map((u, i) =>
-        `<a href="${u}" target="_blank" class="btn btn-info btn-sm" title="Ver documento ${i + 1}">&#128196;</a>`
-      ).join(" ");
-      const docHtml = `
-        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-          ${linksDoc}
-          <button type="button" class="btn btn-secondary btn-sm" onclick="dispararSubidaRapidaMaterial('${idMat}', 'doc')" title="Subir documento">&#128206;+</button>
-        </div>
-      `;
+      // Solo botones para VER documentos si existen; si no, guion
+      const docHtml = urlsDoc.length
+        ? `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">` +
+          urlsDoc.map((u, i) =>
+            `<a href="${u}" target="_blank" class="btn btn-info btn-sm" title="Ver documento ${i + 1}">&#128196;</a>`
+          ).join(" ") +
+          `</div>`
+        : "\u2014";
 
       const accHtml = `
         <button type="button" class="btn btn-warning btn-sm" onclick="editarMaterial('${idMat}')" title="Editar">&#9999;&#65039;</button>
@@ -2595,7 +2529,6 @@ table thead th {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    asegurarInputsRapidosMaterial();
     setTimeout(() => {
       if (typeof window.renderTablaMateriales === "function" && !window._envueltoRenderMat) {
         const origMat = window.renderTablaMateriales;
@@ -2609,37 +2542,6 @@ table thead th {
       }
       ordenarColumnasMateriales();
     }, 400);
-  });
-</script>
-<script id="orecom-orden-tarjetas-inventario">
-  function ordenarTarjetasInventario() {
-    const resumen = document.getElementById("cardResumenInventario");
-    const stockCont = document.getElementById("stockTable");
-    if (!resumen || !stockCont) return;
-    const cardInventario = stockCont.closest(".card");
-    if (!cardInventario || !cardInventario.parentNode) return;
-
-    // Si resumen esta despues de cardInventario, moverlo justo antes de cardInventario
-    if (cardInventario.parentNode === resumen.parentNode) {
-      const hijos = Array.from(cardInventario.parentNode.children);
-      if (hijos.indexOf(resumen) > hijos.indexOf(cardInventario)) {
-        cardInventario.parentNode.insertBefore(resumen, cardInventario);
-      }
-    }
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    ordenarTarjetasInventario();
-    setTimeout(ordenarTarjetasInventario, 400);
-    if (typeof window.mostrarStock === "function" && !window._envueltoOrdenStock) {
-      const origMostrar = window.mostrarStock;
-      window.mostrarStock = async function(...args) {
-        const r = await origMostrar.apply(this, args);
-        ordenarTarjetasInventario();
-        return r;
-      };
-      window._envueltoOrdenStock = true;
-    }
   });
 </script>
 </body>
