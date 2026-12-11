@@ -2623,8 +2623,7 @@ table thead th {
       const primero = tds[0].querySelector("strong, b, div, span") || tds[0];
       const raw0 = (primero.textContent || tds[0].textContent || "").trim();
       const full0 = (tds[0].innerText || tds[0].textContent || "").trim();
-      const cbMatch = full0.match(/CB:\s*([^\s
-]+)/i);
+      const cbMatch = full0.match(/CB:\s*([^\s\n]+)/i);
       const codigoLimpio = raw0.replace(/CB:.*$/i, "").trim().split(/\s+/)[0] || "";
       return {
         codigo: codigoLimpio,
@@ -2635,8 +2634,6 @@ table thead th {
         ubicacion: (tds[4]?.textContent || "").trim(),
         estado: (tds[5]?.textContent || "ACTIVO").trim()
       };
-    }).filter(x => x && x.codigo);
-  };
     }).filter(x => x && x.codigo);
   }
 
@@ -2654,9 +2651,7 @@ table thead th {
     if (!lista.length) {
       lista = extraerItemsDesdeDOMBusqueda();
     }
-    if (lista.length) {
-      window._ultimosResultadosBusqueda = lista;
-    }
+    window._ultimosResultadosBusqueda = lista;
 
     const badge = document.getElementById("contadorResultadosBusqueda");
     const cuerpo = document.getElementById("cuerpoResultadosBusquedaLote");
@@ -2684,7 +2679,8 @@ table thead th {
           </thead>
           <tbody>
             ${items.map((item, idx) => {
-              const cod = String(item.codigo || item.id || "").trim();
+              const cod = String(item.codigo || item.id || "").replace(/CB:.*$/i, "").trim();
+              const cb = String(item.codigo_barras || item.codigoBarras || "").trim();
               const nom = String(item.nombre || item.descripcion || "\u2014").trim();
               const ser = String(item.serie || "\u2014").trim();
               const marcaUbi = [item.marca || item.unidad || "", item.ubicacion || item.grupo || ""].filter(Boolean).join(" / ") || "\u2014";
@@ -2693,7 +2689,10 @@ table thead th {
               const propCorto = propRaw ? (propRaw.includes("@") ? propRaw.split("@")[0] : propRaw) : "";
               return `
                 <tr>
-                  <td><strong>${cod || "\u2014"}</strong></td>
+                  <td>
+                    <strong>${cod || "\u2014"}</strong>
+                    ${cb ? `<div style="font-size:0.76rem;color:#64748b;">CB: ${cb}</div>` : ""}
+                  </td>
                   <td>${nom}</td>
                   <td>${ser}</td>
                   <td>${marcaUbi}</td>
@@ -2726,7 +2725,7 @@ table thead th {
   async function agregarBienAMiInventarioDesdeBusqueda(idx) {
     const item = (window._ultimosResultadosBusqueda || [])[idx];
     if (!item) return;
-    const codigo = String(item.codigo || "").trim().toUpperCase();
+    const codigo = String(item.codigo || "").replace(/CB:.*$/i, "").trim().toUpperCase();
     if (!codigo) return;
 
     const emailActual = String((typeof miEmail === "function" && miEmail()) || (window.sesionActual && window.sesionActual.email) || "").trim().toLowerCase();
@@ -2770,7 +2769,7 @@ table thead th {
     const item = (window._ultimosResultadosBusqueda || [])[idx];
     if (!item) return;
     asegurarPanelesBusqueda();
-    const codigo = String(item.codigo || "").trim().toUpperCase();
+    const codigo = String(item.codigo || "").replace(/CB:.*$/i, "").trim().toUpperCase();
     if (!codigo) return;
 
     if (!window._loteBusquedaItems.some(x => x.codigo === codigo)) {
@@ -2902,6 +2901,18 @@ table thead th {
       };
       wrappedBusq._envueltoLote = true;
       window.buscarProducto = wrappedBusq;
+    }
+
+    if (typeof window.limpiarBusqueda === "function" && !window.limpiarBusqueda._envueltoLote) {
+      const origLimp = window.limpiarBusqueda;
+      const wrappedLimp = function(...args) {
+        const r = origLimp.apply(this, args);
+        window._ultimosResultadosBusqueda = [];
+        renderizarCuadroResultadosBusqueda([]);
+        return r;
+      };
+      wrappedLimp._envueltoLote = true;
+      window.limpiarBusqueda = wrappedLimp;
     }
   }
 
