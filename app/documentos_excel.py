@@ -3,11 +3,14 @@ from datetime import datetime
 import re
 import subprocess
 import openpyxl
+from openpyxl.drawing.image import Image as XLImage
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from typing import List, Optional, Any
+from typing import List, Optional
 from sqlalchemy.orm import Session
+
+from app.core import SessionLocal, Bien, BaseMatriz
 
 router = APIRouter()
 
@@ -17,6 +20,8 @@ SALIDAS_DIR.mkdir(parents=True, exist_ok=True)
 
 class BienDocItem(BaseModel):
     codigo: Optional[str] = ""
+    codigoBarras: Optional[str] = ""
+    codigo_barras: Optional[str] = ""
     descripcion: Optional[str] = ""
     unidad: Optional[str] = ""
     modelo: Optional[str] = ""
@@ -49,18 +54,82 @@ class TransferenciaRequest(BaseModel):
     usuario: Optional[str] = ""
 
 
+def _buscar_escudo_path() -> Optional[Path]:
+    candidatos = [
+        Path("static/escudo_mp.png"),
+        Path("static/escudo_mp.jpg"),
+        Path("static/escudo.png"),
+        Path("plantillas/escudo_mp.png"),
+        Path("plantillas/escudo_mp.jpg"),
+        Path("plantillas/escudo.png"),
+    ]
+    for c in candidatos:
+        if c.exists():
+            return c
+    return None
+
+
+def _formatear_codigo_combinado(item: BienDocItem, db: Optional[Session] = None) -> str:
+    cod = (item.codigo or "").strip().upper()
+    bar = (item.codigoBarras or item.codigo_barras or "").strip()
+
+    if not bar and cod and db is not None:
+        try:
+            b = db.query(Bien).filter(Bien.codigo == cod).first()
+            if b and (b.codigo_barras or "").strip():
+                bar = (b.codigo_barras or "").strip()
+            else:
+                m = db.query(BaseMatriz).filter(BaseMatriz.codigo == cod).first()
+                if m and (m.codigo_barras or "").strip():
+                    bar = (m.codigo_barras or "").strip()
+        except Exception:
+            pass
+
+    bar = re.sub(r"\.0$", "", bar).strip()
+    if cod and bar and bar.upper() != cod:
+        return f"{cod} - {bar}"
+    return cod or bar
+
+
 def _reemplazar_marcadores_xlsx(plantilla_path: Path, destino_xlsx: Path, mapa: dict):
     wb = openpyxl.load_workbook(plantilla_path)
     ws = wb.worksheets[0]
+
     for row in ws.iter_rows():
         for cell in row:
-            if isinstance(cell.value, str) and "{{" in cell.value:
+            if isinstance(cell.value, str):
                 texto = cell.value
-                for k, v in mapa.items():
-                    if k in texto:
-                        texto = texto.replace(k, str(v or ""))
-                texto = re.sub(r"\{\{[^}]+\}\}", "", texto)
-                cell.value = texto
+                if "{{" in texto:
+                    for k, v in mapa.items():
+                        if k in texto:
+                            texto = texto.replace(k, str(v or ""))
+                    texto = re.sub(r"\{\{[^}]+\}\}", "", texto)
+                    cell.value = texto
+
+                # Evitar que titulos o etiquetas largas queden recortadas en Excel
+                if len(texto.strip()) >= 18 or "RESPONSABLE" in texto.upper() or "DESPLAZAMIENTO" in texto.upper():
+                    al = cell.alignment
+                    cell.alignment = openpyxl.styles.Alignment(
+                        horizontal=al.horizontal if al else "left",
+                        vertical=al.vertical if al else "center",
+                        wrap_text=True,
+                        shrink_to_fit=False,
+                    )
+                    r_idx = cell.row
+                    alto_actual = ws.row_dimensions[r_idx].height or 20
+                    if alto_actual < 28:
+                        ws.row_dimensions[r_idx].height = 28
+
+    escudo = _buscar_escudo_path()
+    if escudo and len(getattr(ws, "_images", [])) == 0:
+        try:
+            img = XLImage(str(escudo))
+            img.width = 68
+            img.height = 68
+            ws.add_image(img, "A1")
+        except Exception:
+            pass
+
     wb.save(destino_xlsx)
 
 
@@ -81,28 +150,30 @@ def _convertir_xlsx_a_pdf(xlsx_path: Path) -> Optional[Path]:
     return None
 
 
-def _construir_mapa_bienes(bienes: List[BienDocItem]) -> dict:
+def _construir_mapa_bienes(bienes: List[BienDocItem], db: Optional[Session] = None) -> dict:
     b0 = bienes[0] if bienes else BienDocItem()
+    cod0 = _formatear_codigo_combinado(b0, db)
     mapa = {
-        "{{codigo}}": b0.codigo or "",
+        "{{codigo}}": cod0,
         "{{descripcion}}": b0.descripcion or "",
         "{{unidad}}": b0.unidad or "",
         "{{modelo}}": b0.modelo or "",
         "{{serie}}": b0.serie or "",
         "{{color}}": b0.color or "",
         "{{estado}}": b0.estado or "",
-        "{{unidad_condicional}}": "Und." if (b0.codigo or "").strip() else "",
+        "{{unidad_condicional}}": "Und." if cod0 else "",
     }
     for idx in range(2, 16):
         b = bienes[idx - 1] if len(bienes) >= idx else BienDocItem()
-        mapa[f"{{{{codigo{idx}}}}}"] = b.codigo or ""
+        cod_i = _formatear_codigo_combinado(b, db)
+        mapa[f"{{{{codigo{idx}}}}}"] = cod_i
         mapa[f"{{{{descripcion{idx}}}}}"] = b.descripcion or ""
         mapa[f"{{{{unidad{idx}}}}}"] = b.unidad or ""
         mapa[f"{{{{modelo{idx}}}}}"] = b.modelo or ""
         mapa[f"{{{{serie{idx}}}}}"] = b.serie or ""
         mapa[f"{{{{color{idx}}}}}"] = b.color or ""
         mapa[f"{{{{estado{idx}}}}}"] = b.estado or ""
-        mapa[f"{{{{unidad_condicional{idx}}}}}"] = "Und." if (b.codigo or "").strip() else ""
+        mapa[f"{{{{unidad_condicional{idx}}}}}"] = "Und." if cod_i else ""
     return mapa
 
 
@@ -138,7 +209,11 @@ def api_generar_orden_salida(datos: OrdenSalidaRequest):
         "{{observaciones}}": datos.observaciones or "",
         "{{area}}": datos.area or "",
     }
-    mapa.update(_construir_mapa_bienes(datos.bienes))
+    db = SessionLocal()
+    try:
+        mapa.update(_construir_mapa_bienes(datos.bienes, db))
+    finally:
+        db.close()
 
     _reemplazar_marcadores_xlsx(plantilla, destino_xlsx, mapa)
     pdf_path = _convertir_xlsx_a_pdf(destino_xlsx)
@@ -177,7 +252,11 @@ def api_generar_transferencia(datos: TransferenciaRequest):
         "{{referencia}}": datos.referencia or "",
         "{{observaciones}}": datos.observaciones or "",
     }
-    mapa.update(_construir_mapa_bienes(datos.bienes))
+    db = SessionLocal()
+    try:
+        mapa.update(_construir_mapa_bienes(datos.bienes, db))
+    finally:
+        db.close()
 
     _reemplazar_marcadores_xlsx(plantilla, destino_xlsx, mapa)
     pdf_path = _convertir_xlsx_a_pdf(destino_xlsx)
