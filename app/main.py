@@ -11,6 +11,53 @@ from app.materiales_docs import router as materiales_docs_router
 
 app = FastAPI(title="INVENTARIO ORECOM", version="2.0.0")
 
+_USUARIOS_IMPORTACION_HABILITADOS = set()
+
+
+class PermisoImportacionRequest(BaseModel):
+    email: str
+    habilitado: bool = True
+
+
+@app.get("/api/admin/permiso-importacion")
+def estado_permiso_importacion(
+    email: str = "",
+    user: Usuario = Depends(obtener_usuario_actual),
+):
+    correo_obj = (email or getattr(user, "email", "") or "").strip().lower()
+    es_adm = str(getattr(user, "rol", "")).upper() == "ADMIN"
+    permitido = es_adm or (correo_obj in _USUARIOS_IMPORTACION_HABILITADOS)
+    return {
+        "ok": True,
+        "email": correo_obj,
+        "es_admin": es_adm,
+        "importacion_habilitada": permitido,
+        "usuarios_habilitados": sorted(_USUARIOS_IMPORTACION_HABILITADOS) if es_adm else [],
+    }
+
+
+@app.post("/api/admin/permiso-importacion")
+def configurar_permiso_importacion(
+    datos: PermisoImportacionRequest,
+    user: Usuario = Depends(obtener_usuario_actual),
+):
+    if str(getattr(user, "rol", "")).upper() != "ADMIN":
+        raise HTTPException(status_code=403, detail="Solo el administrador puede otorgar o revocar importacion masiva.")
+    correo = (datos.email or "").strip().lower()
+    if not correo:
+        raise HTTPException(status_code=400, detail="Indique un correo valido.")
+    if datos.habilitado:
+        _USUARIOS_IMPORTACION_HABILITADOS.add(correo)
+    else:
+        _USUARIOS_IMPORTACION_HABILITADOS.discard(correo)
+    return {
+        "ok": True,
+        "email": correo,
+        "habilitado": datos.habilitado,
+        "usuarios_habilitados": sorted(_USUARIOS_IMPORTACION_HABILITADOS),
+    }
+
+
 _MODULO_ADMIN_ACTIVO = "NINGUNO"
 
 

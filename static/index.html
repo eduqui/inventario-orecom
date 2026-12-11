@@ -3449,6 +3449,77 @@ table thead th {
   });
 </script>
 
+
+<script id="orecom-admin-usuario-importacion">
+  async function gestionarPermisoUsuarioImportacion(habilitado) {
+    if (typeof esRolAdmin === "function" && !esRolAdmin()) {
+      if (typeof notificar === "function") notificar("Solo ADMIN puede cambiar este permiso", "error");
+      return;
+    }
+    const inp = document.getElementById("correoUsuarioImportacion");
+    const correo = (inp && inp.value ? inp.value : "").trim().toLowerCase();
+    if (!correo) {
+      if (typeof notificar === "function") notificar("Ingresa el correo del usuario", "warning");
+      return;
+    }
+    try {
+      const res = await apiFetch("/api/admin/permiso-importacion", {
+        method: "POST",
+        body: JSON.stringify({ email: correo, habilitado: !!habilitado })
+      });
+      if (typeof notificar === "function") {
+        notificar(
+          habilitado
+            ? `Importaci?n Masiva habilitada para ${correo}`
+            : `Importaci?n Masiva revocada para ${correo}`,
+          habilitado ? "warning" : "info"
+        );
+      }
+      const lbl = document.getElementById("listaUsuariosImportacionActivos");
+      if (lbl && Array.isArray(res.usuarios_habilitados)) {
+        lbl.textContent = res.usuarios_habilitados.length
+          ? "Usuarios con importaci?n activa: " + res.usuarios_habilitados.join(", ")
+          : "Ning?n usuario adicional tiene importaci?n activa.";
+      }
+    } catch (err) {
+      if (typeof notificar === "function") notificar("Error: " + err.message, "error");
+    }
+  }
+
+  function inyectarControlUsuarioImportacion() {
+    const box = document.getElementById("panelControlModulosExclusivos");
+    if (!box || document.getElementById("bloquePermisoUsuarioImportacion")) return;
+    const div = document.createElement("div");
+    div.id = "bloquePermisoUsuarioImportacion";
+    div.style.cssText = "margin-top:14px;padding-top:12px;border-top:1px solid #CBD5E1;";
+    div.innerHTML = `
+      <div style="font-weight:600;color:#0F172A;font-size:0.88rem;margin-bottom:6px;">?? Habilitar Importaci?n Masiva a un Usuario Espec?fico</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input type="email" id="correoUsuarioImportacion" placeholder="correo@mpfn.gob.pe" style="min-width:220px;padding:6px 10px;">
+        <button type="button" class="btn btn-success btn-sm" onclick="gestionarPermisoUsuarioImportacion(true)">Habilitar a usuario</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="gestionarPermisoUsuarioImportacion(false)">Quitar acceso</button>
+      </div>
+      <div id="listaUsuariosImportacionActivos" style="font-size:0.8rem;color:#475569;margin-top:6px;">Ning?n usuario adicional tiene importaci?n activa.</div>
+    `;
+    box.appendChild(div);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      inyectarControlUsuarioImportacion();
+      if (typeof window.renderizarPanelControlModulosAdmin === "function" && !window._envueltoPanelUsuarioImp) {
+        const origP = window.renderizarPanelControlModulosAdmin;
+        window.renderizarPanelControlModulosAdmin = function(...args) {
+          const r = origP.apply(this, args);
+          inyectarControlUsuarioImportacion();
+          return r;
+        };
+        window._envueltoPanelUsuarioImp = true;
+      }
+    }, 450);
+  });
+</script>
+
 </body>
 </html>
 
