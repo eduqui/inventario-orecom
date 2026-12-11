@@ -210,20 +210,19 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
     # Centrar titulo en C3:F6 ajustando fuente y altura para que no se corte a los lados
     if "C3" in ws:
         c3 = ws["C3"]
-        if isinstance(c3.value, str):
-            c3.value = re.sub(r"\s+", " ", c3.value).strip()
+        c3.value = "AUTORIZACI?N PARA EL DESPLAZAMIENTO DE BIENES MUEBLES DE PROPIEDAD DEL
+MINISTERIO P?BLICO"
         c3.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center", wrap_text=True)
         if c3.font:
             c3.font = openpyxl.styles.Font(
                 name=c3.font.name or "Arial",
-                size=8,
+                size=9.5,
                 bold=True,
                 color=c3.font.color,
             )
-        if (ws.row_dimensions[3].height or 0) < 26:
-            ws.row_dimensions[3].height = 26
-
-    # Evitar que "RESPONSABLE DEL TRASLADO" en A14 se recorte
+        for r_h in (3, 4, 5, 6):
+            if (ws.row_dimensions[r_h].height or 0) < 16:
+                ws.row_dimensions[r_h].height = 16
     if "A14" in ws:
         a14 = ws["A14"]
         a14.alignment = openpyxl.styles.Alignment(horizontal="left", vertical="center", wrap_text=True)
