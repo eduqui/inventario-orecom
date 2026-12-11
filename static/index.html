@@ -3127,6 +3127,44 @@ table thead th {
     }
   });
 </script>
+<script id="orecom-marca-doc-fix">
+  function resolverMarcaBien(item) {
+    if (!item || typeof item !== "object") return "";
+    const m = String(item.marca || item.MARCA || "").trim();
+    const u = String(item.unidad || item.UNIDAD || "").trim();
+    if (m && m.toUpperCase() !== "UNIDAD") return m;
+    if (u && u.toUpperCase() !== "UNIDAD") return u;
+    return m || u || "";
+  }
+
+  function aplicarMarcaEnDoc(data) {
+    if (!data || typeof data !== "object") return;
+    const item = Array.isArray(data) ? data[0] : (data.bien || data.resultado || data);
+    if (!item || typeof item !== "object") return;
+    const marcaVal = resolverMarcaBien(item);
+    const el = document.getElementById("docUnidad");
+    if (el && marcaVal) {
+      el.value = marcaVal;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (typeof window.apiFetch === "function" && !window.apiFetch._envueltoMarcaDoc) {
+      const origFetch = window.apiFetch;
+      const wrappedFetch = async function(url, opts = {}) {
+        const res = await origFetch.call(this, url, opts);
+        if (typeof url === "string" && (url.includes("buscar-referencia") || url.includes("/api/bienes/"))) {
+          setTimeout(() => aplicarMarcaEnDoc(res), 60);
+        }
+        return res;
+      };
+      wrappedFetch._envueltoMarcaDoc = true;
+      window.apiFetch = wrappedFetch;
+    }
+  });
+</script>
 </body>
 </html>
 
