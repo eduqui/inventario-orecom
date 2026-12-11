@@ -525,7 +525,7 @@ table thead th {
                     <label for="codigoDocumento">Código Patrimonial</label>
                     <input id="codigoDocumento" type="text" placeholder="Ingrese código patrimonial" onkeyup="buscarBienAuto()">
                   </div>
-                  <input id="docCodigo" type="hidden"><input id="docSerie" type="hidden">
+                  <input id="docCodigo" type="hidden">
                   <div class="form-grid">
                     <div class="form-group"><label for="docDescripcion">Descripción</label><input id="docDescripcion" type="text"></div>
                     <div class="form-group"><label for="docUnidad">Marca / Unidad</label><input id="docUnidad" type="text"></div>
@@ -2961,6 +2961,65 @@ table thead th {
     engancharFuncionesBusqueda();
     setTimeout(engancharFuncionesBusqueda, 400);
     setTimeout(engancharFuncionesBusqueda, 1200);
+  });
+</script>
+<script id="orecom-personal-dni-fix">
+  window._cachePersonalDni = window._cachePersonalDni || [];
+
+  async function cargarListaPersonalDocumento() {
+    const dl = document.getElementById("listaPersonal");
+    const inpResp = document.getElementById("responsableEntrega");
+    if (!dl || !inpResp) return;
+
+    if (!window._cachePersonalDni.length && typeof apiFetch === "function") {
+      try {
+        const resp = await apiFetch("/api/personal");
+        const arr = Array.isArray(resp) ? resp : (Array.isArray(resp?.personal) ? resp.personal : (Array.isArray(resp?.items) ? resp.items : []));
+        if (arr.length) window._cachePersonalDni = arr;
+      } catch (_) {}
+    }
+
+    const lista = window._cachePersonalDni || [];
+    if (lista.length) {
+      dl.innerHTML = lista.map(p => {
+        const nom = String(p.nombre || "").trim();
+        const dni = String(p.dni || "").trim();
+        return nom ? `<option value="${nom}" label="${dni ? `${nom} (${dni})` : nom}">` : "";
+      }).join("");
+    }
+
+    const sincronizarDni = async () => {
+      const nombre = (inpResp.value || "").trim();
+      const inpDni = document.getElementById("responsableRecibe");
+      if (!nombre || !inpDni) return;
+
+      let match = (window._cachePersonalDni || []).find(
+        p => String(p.nombre || "").trim().toLowerCase() === nombre.toLowerCase()
+      );
+      if (!match && typeof apiFetch === "function") {
+        try {
+          const res = await apiFetch(`/api/personal?q=${encodeURIComponent(nombre)}`);
+          const arr = Array.isArray(res) ? res : [];
+          match = arr.find(p => String(p.nombre || "").trim().toLowerCase() === nombre.toLowerCase()) || arr[0];
+        } catch (_) {}
+      }
+      if (match && match.dni) {
+        inpDni.value = String(match.dni).trim();
+        inpDni.dispatchEvent(new Event("input", { bubbles: true }));
+        inpDni.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    };
+
+    if (!inpResp._enlazadoDni) {
+      inpResp.addEventListener("input", sincronizarDni);
+      inpResp.addEventListener("change", sincronizarDni);
+      inpResp._enlazadoDni = true;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    cargarListaPersonalDocumento();
+    setTimeout(cargarListaPersonalDocumento, 600);
   });
 </script>
 </body>
