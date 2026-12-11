@@ -1638,32 +1638,124 @@ table thead th {
 
     function descargarPlantillaBienes() {
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Código", "Descripción", "Serie", "Marca", "Grupo", "Modelo"], ["100001", "Laptop Dell", "SER001", "DELL", "COMPUTO", "Lat5520"]]), "Bienes");
+      const filas = [
+        ["CODIGO", "CODIGO_BARRAS", "NOMBRE", "SERIE", "UNIDAD", "GRUPO", "MODELO", "ESTADO", "PROPIETARIO"],
+        ["100001", "0207345", "LAPTOP DELL LATITUDE 5520", "SER001", "DELL", "COMPUTO", "LAT5520", "ACTIVO", miEmail() || "equintana@mpfn.gob.pe"]
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), "Bienes");
       XLSX.writeFile(wb, "Plantilla_Bienes_ORECOM.xlsx");
+    }
+
+    function normalizarEncabezadoExcel(h) {
+      return String(h || "")
+        .trim()
+        .toUpperCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^A-Z0-9]+/g, "_")
+        .replace(/^_|_$/g, "");
     }
 
     function leerExcelBienes() {
       const f = document.getElementById("excelBienes").files?.[0];
-      if (!f) return;
+      if (!f) {
+        if (typeof notificar === "function") notificar("Seleccione un archivo Excel (.xlsx)", "warning");
+        return;
+      }
       const rd = new FileReader();
       rd.onload = e => {
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
         registrosValidos = [];
+        if (!rows.length) {
+          document.getElementById("resultadoAnalisis").innerHTML = `<div class="message warning">El archivo est? vac?o.</div>`;
+          return;
+        }
+
+        const headersRaw = rows[0] || [];
+        const headersNorm = headersRaw.map(normalizarEncabezadoExcel);
+        const idxCol = (aliases, fallback) => {
+          for (const alias of aliases) {
+            const pos = headersNorm.indexOf(alias);
+            if (pos !== -1) return pos;
+          }
+          return fallback;
+        };
+
+        const iCodigo = idxCol(["CODIGO", "CODIGO_PATRIMONIAL", "COD_PATRIMONIAL"], 0);
+        const iBarras = idxCol(["CODIGO_BARRAS", "BARRAS", "COD_BARRAS", "CP"], 1);
+        const iNombre = idxCol(["NOMBRE", "DESCRIPCION", "BIEN"], 2);
+        const iSerie = idxCol(["SERIE", "N_SERIE", "NUM_SERIE"], 3);
+        const iUnidad = idxCol(["UNIDAD", "MARCA"], 4);
+        const iGrupo = idxCol(["GRUPO", "UBICACION", "DEPENDENCIA"], 5);
+        const iModelo = idxCol(["MODELO"], 6);
+        const iEstado = idxCol(["ESTADO"], 7);
+        const iPropietario = idxCol(["PROPIETARIO", "USUARIO", "RESPONSABLE", "EMAIL"], 8);
+
         for (let i = 1; i < rows.length; i++) {
           const r = rows[i] || [];
-          if (r[0] && r[1]) registrosValidos.push({ codigo: String(r[0]).trim(), descripcion: String(r[1]).trim(), serie: String(r[2] || "S/S").trim(), marca: String(r[3] || "UNIDAD").trim(), grupo: String(r[4] || "GENERAL").trim(), modelo: String(r[5] || "").trim(), propietario: miEmail() });
+          const codigo = String(r[iCodigo] ?? "").trim().toUpperCase();
+          const nombre = String(r[iNombre] ?? "").trim();
+          if (!codigo && !nombre) continue;
+
+          const barrasRaw = String(r[iBarras] ?? "").replace(/\.0$/, "").replace(/\D/g, "").slice(0, 7);
+          const serie = String(r[iSerie] ?? "S/S").trim() || "S/S";
+          const unidad = String(r[iUnidad] ?? "UNIDAD").trim() || "UNIDAD";
+          const grupo = String(r[iGrupo] ?? "GENERAL").trim() || "GENERAL";
+          const modelo = String(r[iModelo] ?? "").trim();
+          const estado = String(r[iEstado] ?? "ACTIVO").trim().toUpperCase() || "ACTIVO";
+          const propietario = String(r[iPropietario] ?? miEmail() ?? "").trim() || null;
+
+          registrosValidos.push({
+            codigo,
+            codigo_barras: barrasRaw || null,
+            nombre: nombre || codigo,
+            descripcion: nombre || codigo,
+            serie,
+            unidad,
+            marca: unidad,
+            grupo,
+            ubicacion: grupo,
+            modelo: modelo || null,
+            estado,
+            propietario
+          });
         }
-        document.getElementById("resultadoAnalisis").innerHTML = `<div class="message success">Válidos: <strong>${registrosValidos.length}</strong></div>`;
+
+        document.getElementById("resultadoAnalisis").innerHTML = `<div class="message success">V?lidos para importar: <strong>${registrosValidos.length}</strong></div>`;
+        const prevWrap = document.getElementById("previewBienes");
+        const tablaPrev = document.getElementById("tablaPreviewBienes");
+        if (prevWrap && tablaPrev) {
+          prevWrap.style.display = registrosValidos.length ? "block" : "none";
+          tablaPrev.querySelector("thead").innerHTML = `<tr><th>C?digo</th><th>Barras</th><th>Nombre</th><th>Serie</th><th>Unidad</th><th>Grupo</th><th>Modelo</th><th>Estado</th><th>Propietario</th></tr>`;
+          tablaPrev.querySelector("tbody").innerHTML = registrosValidos.slice(0, 50).map(x => `
+            <tr>
+              <td><strong>${x.codigo}</strong></td>
+              <td>${x.codigo_barras || "?"}</td>
+              <td>${x.nombre}</td>
+              <td>${x.serie}</td>
+              <td>${x.unidad}</td>
+              <td>${x.grupo}</td>
+              <td>${x.modelo || "?"}</td>
+              <td>${x.estado}</td>
+              <td>${x.propietario || "?"}</td>
+            </tr>
+          `).join("");
+        }
         document.getElementById("btnImportarBienes").style.display = registrosValidos.length ? "inline-flex" : "none";
       };
       rd.readAsArrayBuffer(f);
     }
 
     async function importarBienes() {
+      if (!registrosValidos.length) {
+        if (typeof notificar === "function") notificar("Primero cargue y valide un archivo Excel", "warning");
+        return;
+      }
       const res = await apiFetch("/api/bienes/importar-masivo", { method: "POST", body: JSON.stringify({ bienes: registrosValidos }) });
       notificar(`Insertados: ${res.insertados} | Duplicados: ${res.duplicados}`, "success");
       loadDashboard();
+      if (typeof mostrarStock === "function") mostrarStock();
     }
 
     function descargarPlantillaMateriales() {
