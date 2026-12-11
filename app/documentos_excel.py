@@ -82,40 +82,15 @@ def _asegurar_escudo_cuadrado() -> Optional[Path]:
 
 
 def _insertar_escudo_en_hoja(ws):
-    ruta_escudo = _asegurar_escudo_cuadrado()
-    if not ruta_escudo or not ruta_escudo.exists():
+    if len(getattr(ws, "_images", [])) > 0:
         return
-    try:
-        ws._images = []
-        img = XLImage(str(ruta_escudo))
-        lado_px = 72
-        img.width = lado_px
-        img.height = lado_px
-
-        col_a_px = (ws.column_dimensions["A"].width or 4) * 7.5
-        col_b_px = (ws.column_dimensions["B"].width or 23) * 7.5
-        ancho_bloque_px = col_a_px + col_b_px
-
-        alto_bloque_pt = sum((ws.row_dimensions[r].height or 16) for r in range(1, 7))
-        alto_bloque_px = alto_bloque_pt * (96.0 / 72.0)
-
-        off_x = max(2, int((ancho_bloque_px - lado_px) / 2))
-        off_y = max(2, int((alto_bloque_px - lado_px) / 2))
-
-        marker = AnchorMarker(
-            col=0,
-            colOff=pixels_to_EMU(off_x),
-            row=0,
-            rowOff=pixels_to_EMU(off_y),
-        )
-        size = XDRPositiveSize2D(pixels_to_EMU(lado_px), pixels_to_EMU(lado_px))
-        ws.add_image(img, OneCellAnchor(_from=marker, ext=size))
-    except Exception:
+    ruta_escudo = Path("static/escudo_mp.png")
+    if ruta_escudo.exists() and ruta_escudo.stat().st_size > 1000:
         try:
             img = XLImage(str(ruta_escudo))
-            img.width = 72
-            img.height = 72
-            ws.add_image(img, "B1")
+            img.width = 112
+            img.height = 86
+            ws.add_image(img, "A1")
         except Exception:
             pass
 
