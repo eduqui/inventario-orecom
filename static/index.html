@@ -566,7 +566,7 @@ table thead th {
                   <input id="docCodigo" type="hidden">
                   <div class="form-grid">
                     <div class="form-group"><label for="docDescripcion">Descripción</label><input id="docDescripcion" type="text"></div>
-                    <div class="form-group"><label for="docUnidad">Marca / Unidad</label><input id="docUnidad" type="text"></div>
+                    <div class="form-group"><label for="docUnidad">Marca</label><input id="docUnidad" type="text"></div>
                   </div>
                   <div class="form-grid">
                     <div class="form-group"><label for="docModelo">Modelo</label><input id="docModelo" type="text"></div>
@@ -1415,7 +1415,7 @@ table thead th {
           document.getElementById("docCodigo").value = d.codigo;
           document.getElementById("docDescripcion").value = d.nombre || "";
           document.getElementById("docSerie").value = d.serie || "";
-          document.getElementById("docUnidad").value = d.unidad || "";
+          document.getElementById("docUnidad").value = d.marca || d.unidad || "";
           document.getElementById("docModelo").value = d.modelo || "";
           panel.style.display = "block";
           panel.innerHTML = `<strong>✅ Encontrado (${d.origen}):</strong> ${d.nombre}`;
@@ -2057,7 +2057,7 @@ table thead th {
       if (inputCod && codVinculado) inputCod.value = codVinculado;
       if (document.getElementById("docDescripcion")) document.getElementById("docDescripcion").value = exacto.nombre || "";
       if (document.getElementById("docSerie")) document.getElementById("docSerie").value = exacto.serie || "";
-      if (document.getElementById("docUnidad")) document.getElementById("docUnidad").value = exacto.marca || "";
+      if (document.getElementById("docUnidad")) document.getElementById("docUnidad").value = exacto.marca || exacto.unidad || "";
       if (document.getElementById("docModelo") && exacto.modelo) document.getElementById("docModelo").value = exacto.modelo || "";
 
       if (panel) {
