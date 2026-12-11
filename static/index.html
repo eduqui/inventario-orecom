@@ -2548,21 +2548,37 @@ table thead th {
   window._loteBusquedaItems = window._loteBusquedaItems || [];
   window._ultimosResultadosBusqueda = window._ultimosResultadosBusqueda || [];
 
-  function buscarContenedorVistaBusqueda() {
+  function obtenerContenedorDestinoBusqueda() {
     const inputs = Array.from(document.querySelectorAll("input"));
-    const inpBusq = inputs.find(i => /c\u00f3digo|codigo|descripci\u00f3n|descripcion|serie/i.test(i.placeholder || ""));
-    if (inpBusq && inpBusq.closest(".card") && inpBusq.closest(".card").parentNode) {
-      return inpBusq.closest(".card");
+    const inpBusq = inputs.find(i =>
+      /c\u00f3digo|codigo|descripci\u00f3n|descripcion|serie/i.test(i.placeholder || "") &&
+      i.offsetParent !== null
+    ) || inputs.find(i => /c\u00f3digo|codigo|descripci\u00f3n|descripcion|serie/i.test(i.placeholder || ""));
+
+    if (inpBusq) {
+      const seccion = inpBusq.closest("section, .tab-pane, .page, .content, main");
+      const card = inpBusq.closest(".card");
+      if (seccion && seccion !== document.body) {
+        return { host: seccion, anchor: card || inpBusq.parentElement };
+      }
+      if (card && card.parentElement) {
+        return { host: card.parentElement, anchor: card };
+      }
     }
+
     const btnBuscar = Array.from(document.querySelectorAll("button")).find(b =>
-      /^buscar$/i.test((b.textContent || "").trim()) && b.closest(".card")
+      /^buscar$/i.test((b.textContent || "").trim())
     );
-    return btnBuscar ? btnBuscar.closest(".card") : null;
+    if (btnBuscar && btnBuscar.closest(".card") && btnBuscar.closest(".card").parentElement) {
+      const card = btnBuscar.closest(".card");
+      return { host: card.parentElement, anchor: card };
+    }
+    return null;
   }
 
   function asegurarPanelesBusqueda() {
-    const cardBusqueda = buscarContenedorVistaBusqueda();
-    if (!cardBusqueda || !cardBusqueda.parentNode) return null;
+    const target = obtenerContenedorDestinoBusqueda();
+    if (!target || !target.host) return null;
 
     let panelSup = document.getElementById("panelResultadosBusquedaLote");
     if (!panelSup) {
@@ -2579,7 +2595,6 @@ table thead th {
           <div class="message warning">Busca o escanea un c\u00f3digo, serie o descripci\u00f3n para listar bienes y decidir si agregarlos a tu inventario, enviarlos a salida/transferencia/baja o dejarlos solo en consulta.</div>
         </div>
       `;
-      cardBusqueda.parentNode.insertBefore(panelSup, cardBusqueda.nextSibling);
     }
 
     let panelInf = document.getElementById("panelBandejaLoteBusqueda");
@@ -2607,7 +2622,18 @@ table thead th {
           <div style="color:#64748b;font-size:0.9rem;">A\u00fan no agregaste bienes a este lote. Usa los botones de cada resultado de arriba.</div>
         </div>
       `;
-      panelSup.parentNode.insertBefore(panelInf, panelSup.nextSibling);
+    }
+
+    if (target.anchor && target.anchor.parentElement === target.host) {
+      if (panelSup.parentElement !== target.host || panelSup.previousElementSibling !== target.anchor) {
+        target.host.insertBefore(panelSup, target.anchor.nextSibling);
+      }
+      if (panelInf.parentElement !== target.host || panelInf.previousElementSibling !== panelSup) {
+        target.host.insertBefore(panelInf, panelSup.nextSibling);
+      }
+    } else {
+      if (panelSup.parentElement !== target.host) target.host.appendChild(panelSup);
+      if (panelInf.parentElement !== target.host) target.host.appendChild(panelInf);
     }
 
     return { panelSup, panelInf };
@@ -2841,8 +2867,7 @@ table thead th {
     }
   }
 
-  function instalarInterceptorBusqueda() {
-    asegurarPanelesBusqueda();
+  function envolverApiFetchSiExiste() {
     if (typeof window.apiFetch === "function" && !window.apiFetch._envueltoBusqueda) {
       const origFetch = window.apiFetch;
       const wrapped = async function(url, opts = {}) {
@@ -2857,9 +2882,25 @@ table thead th {
     }
   }
 
+  function refrescarVistaBusqueda() {
+    asegurarPanelesBusqueda();
+    envolverApiFetchSiExiste();
+    if (window._ultimosResultadosBusqueda && window._ultimosResultadosBusqueda.length) {
+      renderizarCuadroResultadosBusqueda(window._ultimosResultadosBusqueda);
+    } else {
+      renderizarBandejaLoteBusqueda();
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
-    instalarInterceptorBusqueda();
-    setTimeout(instalarInterceptorBusqueda, 500);
+    refrescarVistaBusqueda();
+    setTimeout(refrescarVistaBusqueda, 600);
+    document.addEventListener("click", (ev) => {
+      const el = ev.target.closest("a, button, .nav-item, .menu-item");
+      if (el && /buscar/i.test(el.textContent || "")) {
+        setTimeout(refrescarVistaBusqueda, 150);
+      }
+    });
   });
 </script>
 </body>
