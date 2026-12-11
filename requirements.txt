@@ -10,3 +10,4 @@ docxtpl
 openpyxl
 supabase
 python-dotenv
+Pillow
