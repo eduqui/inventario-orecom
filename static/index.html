@@ -3166,60 +3166,146 @@ table thead th {
   });
 </script>
 <script id="orecom-agregar-bien-fix">
-  window.agregarBienALista = function() {
-    if (!Array.isArray(window.bienesLista)) {
+  (function() {
+    const obtenerLista = () => {
+      if (Array.isArray(window.bienesLista)) return window.bienesLista;
+      try {
+        if (typeof bienesLista !== "undefined" && Array.isArray(bienesLista)) {
+          window.bienesLista = bienesLista;
+          return window.bienesLista;
+        }
+      } catch (_) {}
       window.bienesLista = [];
-    }
-    const getVal = (id) => {
-      const el = document.getElementById(id);
-      return el ? String(el.value || "").trim() : "";
+      return window.bienesLista;
     };
 
-    const codOculto = getVal("docCodigo").toUpperCase();
-    const codInput = getVal("codigoDocumento").toUpperCase();
-    const desc = getVal("docDescripcion");
-    const serie = getVal("docSerieInput") || getVal("docSerie");
-    const unidad = getVal("docUnidad");
-    const modelo = getVal("docModelo");
-    const color = getVal("docColor");
-    const estado = getVal("docEstado");
+    const guardarLista = (arr) => {
+      window.bienesLista = arr;
+      try {
+        if (typeof bienesLista !== "undefined") {
+          bienesLista.length = 0;
+          arr.forEach(x => bienesLista.push(x));
+        }
+      } catch (_) {}
+    };
 
-    const codigoFinal = codInput || codOculto;
-    if (!codigoFinal && !desc) {
-      if (typeof notificar === "function") notificar("Ingrese c?digo o descripci?n del bien", "warning");
-      return;
-    }
+    window.renderizarListaBienes = function() {
+      const lista = obtenerLista();
+      const cont = document.getElementById("listaBienes");
+      if (!cont) return;
 
-    if (codigoFinal && window.bienesLista.some(b => String(b.codigo || "").toUpperCase() === codigoFinal)) {
-      if (typeof notificar === "function") notificar("Ese bien ya est? en la lista", "warning");
-      return;
-    }
+      if (!lista.length) {
+        cont.innerHTML = `<div class="message info">Sin bienes agregados.</div>`;
+        return;
+      }
 
-    window.bienesLista.push({
-      codigo: codigoFinal,
-      descripcion: desc || "Bien patrimonial",
-      serie: serie,
-      unidad: unidad,
-      modelo: modelo,
-      color: color,
-      estado: estado
-    });
+      cont.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">` + lista.map((b, idx) => `
+        <div style="background:#F8FBFD;border:1px solid #5DADE2;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <strong>#${idx + 1}</strong> ?
+            ${b.codigo ? `<strong>${b.codigo}</strong> | ` : ""}
+            <strong>${b.descripcion || "Bien patrimonial"}</strong>
+            ${b.unidad ? ` | Marca: ${b.unidad}` : ""}
+            ${b.modelo ? ` | Mod: ${b.modelo}` : ""}
+            ${b.serie ? ` | Serie: ${b.serie}` : ""}
+            ${b.estado ? ` | <span class="badge badge-info">${b.estado}</span>` : ""}
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" onclick="eliminarBien(${idx})">?</button>
+        </div>
+      `).join("") + `</div>`;
+    };
 
-    ["codigoDocumento", "docCodigo", "docDescripcion", "docSerieInput", "docSerie", "docUnidad", "docModelo", "docColor", "docEstado"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
-    });
+    window.eliminarBien = function(index) {
+      const lista = obtenerLista().slice();
+      lista.splice(index, 1);
+      guardarLista(lista);
+      window.renderizarListaBienes();
+      if (typeof window.generarVistaPreviaDocumento === "function") {
+        window.generarVistaPreviaDocumento();
+      }
+    };
 
-    const panel = document.getElementById("bienEncontrado");
-    if (panel) {
-      panel.style.display = "none";
-      panel.innerHTML = "";
-    }
+    const origPreview = window.generarVistaPreviaDocumento;
+    window.generarVistaPreviaDocumento = function() {
+      if (typeof origPreview === "function") {
+        try { origPreview(); } catch (_) {}
+      }
+      const lista = obtenerLista();
+      const prevCod = document.getElementById("previewCodigo");
+      if (prevCod) {
+        if (lista.length > 0) {
+          prevCod.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#5DADE2;color:white;"><th>#</th><th>C?digo</th><th>Descripci?n</th><th>Marca</th><th>Modelo</th><th>Serie</th><th>Estado</th></tr></thead><tbody>` +
+            lista.map((b, i) => `<tr><td>${i + 1}</td><td>${b.codigo || "-"}</td><td>${b.descripcion || "-"}</td><td>${b.unidad || "-"}</td><td>${b.modelo || "-"}</td><td>${b.serie || "-"}</td><td>${b.estado || "-"}</td></tr>`).join("") +
+            `</tbody></table>`;
+        } else {
+          prevCod.innerHTML = `<em>Agregue bienes con "+ Agregar".</em>`;
+        }
+      }
+    };
 
-    if (typeof renderizarListaBienes === "function") renderizarListaBienes();
-    if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
-    if (typeof notificar === "function") notificar("Bien agregado a la lista", "success");
-  };
+    window.agregarBienALista = function() {
+      const getVal = (id) => {
+        const el = document.getElementById(id);
+        return el ? String(el.value || "").trim() : "";
+      };
+
+      const codOculto = getVal("docCodigo").toUpperCase();
+      const codInput = getVal("codigoDocumento").toUpperCase();
+      const desc = getVal("docDescripcion");
+      const serie = getVal("docSerieInput") || getVal("docSerie");
+      const unidad = getVal("docUnidad");
+      const modelo = getVal("docModelo");
+      const color = getVal("docColor");
+      const estado = getVal("docEstado");
+
+      const codigoFinal = codInput || codOculto;
+      if (!codigoFinal && !desc) {
+        if (typeof notificar === "function") notificar("Ingrese c?digo o descripci?n del bien", "warning");
+        return;
+      }
+
+      const lista = obtenerLista().slice();
+      const duplicado = lista.some(b => {
+        const mCod = codigoFinal && String(b.codigo || "").toUpperCase() === codigoFinal;
+        const mSer = serie && String(b.serie || "").toUpperCase() === serie.toUpperCase();
+        return mCod && (!serie || mSer);
+      });
+
+      if (duplicado) {
+        if (typeof notificar === "function") notificar("Ese bien ya est? en la lista", "warning");
+        window.renderizarListaBienes();
+        window.generarVistaPreviaDocumento();
+        return;
+      }
+
+      lista.push({
+        codigo: codigoFinal,
+        descripcion: desc || "Bien patrimonial",
+        serie,
+        unidad,
+        modelo,
+        color,
+        estado
+      });
+
+      guardarLista(lista);
+
+      ["codigoDocumento", "docCodigo", "docDescripcion", "docSerieInput", "docSerie", "docUnidad", "docModelo", "docColor", "docEstado"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+
+      const panel = document.getElementById("bienEncontrado");
+      if (panel) {
+        panel.style.display = "none";
+        panel.innerHTML = "";
+      }
+
+      window.renderizarListaBienes();
+      window.generarVistaPreviaDocumento();
+      if (typeof notificar === "function") notificar("Bien agregado a la lista", "success");
+    };
+  })();
 </script>
 </body>
 </html>
