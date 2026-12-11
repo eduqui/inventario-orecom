@@ -181,33 +181,45 @@ def _aplicar_plantilla_limpia(plantilla_path: Path, destino_xlsx: Path, mapa: di
                         texto = texto.replace(k, str(v or ""))
                 texto = re.sub(r"\{\{[^}]+\}\}", "", texto)
                 cell.value = texto
-
     for r in range(25, 40):
         ws.row_dimensions[r].hidden = False
         cod_val = str(ws.cell(r, 2).value or "").strip()
-        if not cod_val:
+        desc_val = str(ws.cell(r, 3).value or "").strip()
+        fila_vacia = not cod_val and not desc_val
+        if fila_vacia:
             for c in range(2, 9):
                 val = ws.cell(r, c).value
                 if isinstance(val, str) and val.startswith("="):
                     ws.cell(r, c).value = ""
         else:
+            if (ws.row_dimensions[r].height or 0) < 30:
+                ws.row_dimensions[r].height = 30
             c_cod = ws.cell(r, 2)
+            c_cod.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center", wrap_text=True)
             if c_cod.font:
                 c_cod.font = openpyxl.styles.Font(
                     name=c_cod.font.name or "Arial",
-                    size=8.5 if len(cod_val) > 15 else (c_cod.font.size or 10),
+                    size=9.5,
                     bold=c_cod.font.bold,
                     color=c_cod.font.color,
                 )
-            c_mod = ws.cell(r, 5)
-            mod_val = str(c_mod.value or "").strip()
-            if mod_val and c_mod.font and len(mod_val) > 10:
-                c_mod.font = openpyxl.styles.Font(
-                    name=c_mod.font.name or "Arial",
-                    size=8.5,
-                    bold=c_mod.font.bold,
-                    color=c_mod.font.color,
+            for col_idx in range(3, 9):
+                cel = ws.cell(r, col_idx)
+                cel.alignment = openpyxl.styles.Alignment(
+                    horizontal="left" if col_idx == 3 else "center",
+                    vertical="center",
+                    wrap_text=True,
                 )
+                if cel.font:
+                    cel.font = openpyxl.styles.Font(
+                        name=cel.font.name or "Arial",
+                        size=9.5,
+                        bold=cel.font.bold,
+                        color=cel.font.color,
+                    )
+
+    if (ws.column_dimensions["B"].width or 0) < 22:
+        ws.column_dimensions["B"].width = 22
 
     if "C3" in ws:
         c3 = ws["C3"]
@@ -264,33 +276,30 @@ def _convertir_xlsx_a_pdf(xlsx_path: Path) -> Optional[Path]:
     return None
 
 
+def _limpiar_campo_bien(valor: Optional[str], bien_activo: bool) -> str:
+    limpio = (valor or "").strip()
+    if limpio:
+        return limpio
+    return "------" if bien_activo else ""
+
+
 def _construir_mapa_bienes(bienes: List[BienDocItem], db: Optional[Session] = None) -> dict:
-    b0 = bienes[0] if bienes else BienDocItem()
-    cod0 = _resolver_codigo_y_barras(b0, db)
-    mapa = {
-        "{{codigo}}": cod0,
-        "{{descripcion}}": b0.descripcion or "",
-        "{{unidad}}": b0.unidad or "",
-        "{{modelo}}": b0.modelo or "",
-        "{{serie}}": b0.serie or "",
-        "{{color}}": b0.color or "",
-        "{{estado}}": b0.estado or "",
-        "{{unidad_condicional}}": "Und." if cod0 else "",
-    }
-    for idx in range(2, 16):
+    mapa = {}
+    for idx in range(1, 16):
         b = bienes[idx - 1] if len(bienes) >= idx else BienDocItem()
         cod_i = _resolver_codigo_y_barras(b, db)
-        tiene = bool(cod_i or (b.descripcion or "").strip() or (b.serie or "").strip())
-        mapa[f"{{{{codigo{idx}}}}}"] = cod_i if tiene else ""
-        mapa[f"{{{{descripcion{idx}}}}}"] = (b.descripcion or "") if tiene else ""
-        mapa[f"{{{{unidad{idx}}}}}"] = (b.unidad or "") if tiene else ""
-        mapa[f"{{{{modelo{idx}}}}}"] = (b.modelo or "") if tiene else ""
-        mapa[f"{{{{serie{idx}}}}}"] = (b.serie or "") if tiene else ""
-        mapa[f"{{{{color{idx}}}}}"] = (b.color or "") if tiene else ""
-        mapa[f"{{{{estado{idx}}}}}"] = (b.estado or "") if tiene else ""
-        mapa[f"{{{{unidad_condicional{idx}}}}}"] = "Und." if cod_i else ""
-    return mapa
+        activo = bool(cod_i or (b.descripcion or "").strip() or (b.serie or "").strip() or (b.modelo or "").strip())
 
+        suf = "" if idx == 1 else str(idx)
+        mapa[f"{{{{codigo{suf}}}}}"] = cod_i if cod_i else ("------" if activo else "")
+        mapa[f"{{{{descripcion{suf}}}}}"] = _limpiar_campo_bien(b.descripcion, activo)
+        mapa[f"{{{{unidad{suf}}}}}"] = _limpiar_campo_bien(b.unidad, activo)
+        mapa[f"{{{{modelo{suf}}}}}"] = _limpiar_campo_bien(b.modelo, activo)
+        mapa[f"{{{{serie{suf}}}}}"] = _limpiar_campo_bien(b.serie, activo)
+        mapa[f"{{{{color{suf}}}}}"] = _limpiar_campo_bien(b.color, activo)
+        mapa[f"{{{{estado{suf}}}}}"] = _limpiar_campo_bien(b.estado, activo)
+        mapa[f"{{{{unidad_condicional{suf}}}}}"] = "Und." if cod_i else ""
+    return mapa
 
 @router.get("/api/documentos/descargar/{nombre_archivo}")
 def descargar_documento_generado(nombre_archivo: str):
