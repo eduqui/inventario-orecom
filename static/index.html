@@ -1159,19 +1159,26 @@ table thead th {
 
     function renderTablaStockItems(lista) {
       const cont = document.getElementById("stockTable");
-      if (!lista.length) {
+      if (!lista || !lista.length) {
         cont.innerHTML = `<div class="message warning">No hay bienes para mostrar.</div>`;
         return;
       }
-      cont.innerHTML = `<table><thead><tr><th>Código</th><th>Cód. Barras</th><th>Descripción</th><th>Serie</th><th>Marca</th><th>Ubicación</th><th>Estado</th><th>📷</th><th>Ficha</th></tr></thead><tbody>` +
+      const esAdminVista = (typeof esAdmin === "function" && esAdmin()) ||
+        (window.sesionActual && String(window.sesionActual.rol || "").toUpperCase() === "ADMIN");
+
+      cont.innerHTML = `<table><thead><tr><th>C?digo</th><th>C?d. Barras</th><th>Descripci?n</th><th>Serie</th><th>Marca</th><th>Ubicaci?n</th><th>Propietario</th><th>Estado</th><th>??</th><th>Ficha</th></tr></thead><tbody>` +
         lista.map(p => {
           const badge = p.estado === "ACTIVO" ? "badge-success" : p.estado === "BAJA" ? "badge-danger" : "badge-warning";
-          const fotoBtn = p.fotoUrl ? `<button type="button" class="btn btn-info btn-sm" onclick="verFoto('${p.codigo}')">📷</button>` : "—";
+          const fotoBtn = p.fotoUrl ? `<button type="button" class="btn btn-info btn-sm" onclick="verFoto('${p.codigo}')">??</button>` : "?";
+          const propRaw = String(p.propietario || p.usuario || "").trim();
+          const propCorto = propRaw ? (propRaw.includes("@") ? propRaw.split("@")[0] : propRaw) : "Sin asignar";
+          const propHtml = esAdminVista
+            ? `<span class="badge badge-info" title="${propRaw || propCorto}">?? ${propCorto}</span>`
+            : propCorto;
           return `<tr>
-            <td><strong>${p.codigo}</strong></td><td>${p.codigoBarras || "—"}</td><td>${p.nombre}</td><td>${p.serie}</td>
-            <td>${p.unidad}</td><td>${p.grupo}</td><td><span class="badge ${badge}">${p.estado}</span></td>
-            <td>${fotoBtn}</td>
-            <td><button type="button" class="btn btn-primary btn-sm" onclick="verFichaBien('${p.codigo}')">📋</button></td>
+            <td><strong>${p.codigo}</strong></td><td>${p.codigoBarras || "?"}</td><td>${p.nombre}</td><td>${p.serie}</td>
+            <td>${p.unidad}</td><td>${p.grupo}</td><td>${propHtml}</td><td><span class="badge ${badge}">${p.estado}</span></td>
+            <td>${fotoBtn}</td><td><button type="button" class="btn btn-primary btn-sm" onclick="verFichaBien('${p.codigo}')">??</button></td>
           </tr>`;
         }).join("") + `</tbody></table>`;
     }
