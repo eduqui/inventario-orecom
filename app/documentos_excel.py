@@ -32,7 +32,6 @@ _PNG_BASE64_RESPALDO = (
 
 def _asegurar_escudo_cuadrado() -> Optional[Path]:
     candidatos = [
-        Path("static/escudo_mp.jpg"),
         Path("static/escudo_mp.png"),
         Path("static/escudo.png"),
         Path("plantillas/escudo_mp.png"),
