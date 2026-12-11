@@ -2963,39 +2963,167 @@ table thead th {
     setTimeout(engancharFuncionesBusqueda, 1200);
   });
 </script>
-<script id="orecom-personal-dni-fix">
-  window._cachePersonalDni = window._cachePersonalDni || [];
+<script id="orecom-doc-bien-responsable-fix">
+  window._empleadosDocCache = window._empleadosDocCache || [];
 
-  async function cargarListaPersonalDocumento() {
-    const dl = document.getElementById("listaPersonal");
-    const inpResp = document.getElementById("responsableEntrega");
-    if (!dl || !inpResp) return;
+  function ordenarCuadrosDatosBien() {
+    const inpDesc = document.getElementById("docDescripcion");
+    const inpUnid = document.getElementById("docUnidad");
+    const inpMod  = document.getElementById("docModelo");
+    const inpCol  = document.getElementById("docColor");
+    const inpEst  = document.getElementById("docEstado");
+    if (!inpDesc || !inpUnid) return;
 
-    if (!window._cachePersonalDni.length && typeof apiFetch === "function") {
-      try {
-        const resp = await apiFetch("/api/personal");
-        const arr = Array.isArray(resp) ? resp : (Array.isArray(resp?.personal) ? resp.personal : (Array.isArray(resp?.items) ? resp.items : []));
-        if (arr.length) window._cachePersonalDni = arr;
-      } catch (_) {}
+    const grpDesc = inpDesc.closest(".form-group");
+    const grpUnid = inpUnid.closest(".form-group");
+    const grpMod  = inpMod ? inpMod.closest(".form-group") : null;
+    const grpCol  = inpCol ? inpCol.closest(".form-group") : null;
+    const grpEst  = inpEst ? inpEst.closest(".form-group") : null;
+
+    const seccionBien = grpDesc ? grpDesc.closest(".section-divider") : null;
+    if (!seccionBien) return;
+
+    // Crear campo visible de Serie si no existe
+    let grpSerie = document.getElementById("grpSerieVisibleDoc");
+    if (!grpSerie) {
+      grpSerie = document.createElement("div");
+      grpSerie.id = "grpSerieVisibleDoc";
+      grpSerie.className = "form-group";
+      grpSerie.innerHTML = `<label for="docSerieInput">Serie</label><input id="docSerieInput" type="text" placeholder="Serie del bien">`;
     }
 
-    const lista = window._cachePersonalDni || [];
+    // Reconstruir una grilla ordenada de 2 columnas con todos los campos
+    let gridOrdenada = document.getElementById("gridDatosBienOrdenada");
+    if (!gridOrdenada) {
+      gridOrdenada = document.createElement("div");
+      gridOrdenada.id = "gridDatosBienOrdenada";
+      gridOrdenada.className = "form-grid";
+      if (grpDesc && grpDesc.parentElement) {
+        grpDesc.parentElement.insertBefore(gridOrdenada, grpDesc);
+      } else {
+        seccionBien.appendChild(gridOrdenada);
+      }
+    }
+
+    [grpDesc, grpUnid, grpSerie, grpMod, grpCol, grpEst].filter(Boolean).forEach(g => {
+      gridOrdenada.appendChild(g);
+    });
+
+    // Eliminar form-grid vacios residuales dentro de 2. Datos del Bien
+    Array.from(seccionBien.querySelectorAll(".form-grid")).forEach(fg => {
+      if (fg !== gridOrdenada && fg.children.length === 0) {
+        fg.remove();
+      }
+    });
+
+    // Sincronizar docSerieInput <-> docSerie
+    const inpSerieVis = document.getElementById("docSerieInput");
+    const inpSerieHid = document.getElementById("docSerie");
+    if (inpSerieVis && !inpSerieVis._syncBound) {
+      inpSerieVis.addEventListener("input", () => {
+        if (inpSerieHid) inpSerieHid.value = inpSerieVis.value;
+      });
+      inpSerieVis._syncBound = true;
+    }
+    if (inpSerieHid && inpSerieVis && inpSerieHid.value && !inpSerieVis.value) {
+      inpSerieVis.value = inpSerieHid.value;
+    }
+  }
+
+  function sincronizarSerieDesdeDatos(obj) {
+    if (!obj || typeof obj !== "object") return;
+    const item = Array.isArray(obj) ? obj[0] : (obj.bien || obj.resultado || obj);
+    if (!item || typeof item !== "object") return;
+
+    const serieVal = String(item.serie || item.SERIE || item.nro_serie || "").trim();
+    const modeloVal = String(item.modelo || item.MODELO || "").trim();
+
+    const inpSerieVis = document.getElementById("docSerieInput");
+    const inpSerieHid = document.getElementById("docSerie");
+    if (serieVal) {
+      if (inpSerieVis) {
+        inpSerieVis.value = serieVal;
+        inpSerieVis.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (inpSerieHid) inpSerieHid.value = serieVal;
+    }
+
+    const inpModelo = document.getElementById("docModelo");
+    if (modeloVal && inpModelo) {
+      inpModelo.value = modeloVal;
+      inpModelo.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  async function cargarComboResponsableYDni() {
+    const inpResp = document.getElementById("responsableEntrega");
+    const inpDni  = document.getElementById("responsableRecibe");
+    if (!inpResp) return;
+
+    if (!window._empleadosDocCache.length && typeof apiFetch === "function") {
+      for (const ruta of ["/api/personal", "/api/empleados", "/api/usuarios"]) {
+        try {
+          const r = await apiFetch(ruta);
+          const arr = Array.isArray(r) ? r : (Array.isArray(r?.personal) ? r.personal : (Array.isArray(r?.items) ? r.items : []));
+          if (arr.length) {
+            window._empleadosDocCache = arr;
+            break;
+          }
+        } catch (_) {}
+      }
+    }
+
+    const lista = window._empleadosDocCache || [];
+    let dl = document.getElementById("listaPersonal");
+    if (!dl) {
+      dl = document.createElement("datalist");
+      dl.id = "listaPersonal";
+      inpResp.parentElement.appendChild(dl);
+    }
+
     if (lista.length) {
       dl.innerHTML = lista.map(p => {
-        const nom = String(p.nombre || "").trim();
-        const dni = String(p.dni || "").trim();
-        return nom ? `<option value="${nom}" label="${dni ? `${nom} (${dni})` : nom}">` : "";
+        const nom = String(p.nombre || p.nombres || p.responsable || "").trim();
+        const dni = String(p.dni || p.documento || "").trim();
+        return nom ? `<option value="${nom}">${dni ? `${nom} (DNI: ${dni})` : nom}</option>` : "";
       }).join("");
+      inpResp.setAttribute("list", "listaPersonal");
     }
 
-    const sincronizarDni = async () => {
-      const nombre = (inpResp.value || "").trim();
-      const inpDni = document.getElementById("responsableRecibe");
-      if (!nombre || !inpDni) return;
+    // Agregar combobox desplegable sincronizado para elegir persona con un clic
+    let selCombo = document.getElementById("comboResponsableDoc");
+    if (!selCombo && lista.length && inpResp.parentElement) {
+      selCombo = document.createElement("select");
+      selCombo.id = "comboResponsableDoc";
+      selCombo.className = "form-control";
+      selCombo.style.marginTop = "6px";
+      selCombo.innerHTML = `<option value="">-- Elegir de la lista de personal --</option>` +
+        lista.map(p => {
+          const nom = String(p.nombre || p.nombres || p.responsable || "").trim();
+          const dni = String(p.dni || p.documento || "").trim();
+          return nom ? `<option value="${nom}" data-dni="${dni}">${nom}${dni ? ` ? DNI: ${dni}` : ""}</option>` : "";
+        }).join("");
+      inpResp.parentElement.appendChild(selCombo);
 
-      let match = (window._cachePersonalDni || []).find(
-        p => String(p.nombre || "").trim().toLowerCase() === nombre.toLowerCase()
-      );
+      selCombo.addEventListener("change", () => {
+        const opt = selCombo.options[selCombo.selectedIndex];
+        inpResp.value = selCombo.value || "";
+        const dniVal = (opt && opt.dataset && opt.dataset.dni) || "";
+        if (inpDni && dniVal) {
+          inpDni.value = dniVal;
+          inpDni.dispatchEvent(new Event("input", { bubbles: true }));
+          inpDni.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        inpResp.dispatchEvent(new Event("change", { bubbles: true }));
+        if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
+      });
+    }
+
+    const aplicarDniPorNombre = async () => {
+      if (!inpDni) return;
+      const nombre = (inpResp.value || "").trim();
+      if (!nombre) return;
+      let match = lista.find(p => String(p.nombre || p.nombres || "").trim().toLowerCase() === nombre.toLowerCase());
       if (!match && typeof apiFetch === "function") {
         try {
           const res = await apiFetch(`/api/personal?q=${encodeURIComponent(nombre)}`);
@@ -3007,19 +3135,37 @@ table thead th {
         inpDni.value = String(match.dni).trim();
         inpDni.dispatchEvent(new Event("input", { bubbles: true }));
         inpDni.dispatchEvent(new Event("change", { bubbles: true }));
+        if (typeof generarVistaPreviaDocumento === "function") generarVistaPreviaDocumento();
       }
     };
 
-    if (!inpResp._enlazadoDni) {
-      inpResp.addEventListener("input", sincronizarDni);
-      inpResp.addEventListener("change", sincronizarDni);
-      inpResp._enlazadoDni = true;
+    if (!inpResp._dniBound) {
+      inpResp.addEventListener("input", aplicarDniPorNombre);
+      inpResp.addEventListener("change", aplicarDniPorNombre);
+      inpResp._dniBound = true;
     }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    cargarListaPersonalDocumento();
-    setTimeout(cargarListaPersonalDocumento, 600);
+    ordenarCuadrosDatosBien();
+    cargarComboResponsableYDni();
+    setTimeout(() => {
+      ordenarCuadrosDatosBien();
+      cargarComboResponsableYDni();
+    }, 500);
+
+    if (typeof window.apiFetch === "function" && !window.apiFetch._envueltoSerieModDoc) {
+      const orig = window.apiFetch;
+      const wrapped = async function(url, opts = {}) {
+        const res = await orig.call(this, url, opts);
+        if (typeof url === "string" && (url.includes("/api/bienes/") || url.includes("buscar"))) {
+          sincronizarSerieDesdeDatos(res);
+        }
+        return res;
+      };
+      wrapped._envueltoSerieModDoc = true;
+      window.apiFetch = wrapped;
+    }
   });
 </script>
 </body>
