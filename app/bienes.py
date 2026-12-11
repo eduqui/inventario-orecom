@@ -207,7 +207,7 @@ def listar_bienes(
 ):
     query = db.query(Bien)
     if not puede_ver_todo(user):
-        query = query.filter(Bien.propietario == user.email)
+        query = query.filter(Bien.propietario.ilike(user.email))
     if estado:
         query = query.filter(Bien.estado == estado.upper())
     elif not incluir_inactivos:
@@ -295,6 +295,8 @@ def agregar_sticker(codigo: str, data: StickerRequest, db: Session = Depends(get
     bien = db.query(Bien).filter(Bien.codigo == codigo.strip().upper()).first()
     if not bien:
         return {"ok": False, "mensaje": "Bien no encontrado"}
+    if not puede_ver_todo(user) and (bien.propietario or "").strip().lower() != (user.email or "").strip().lower():
+        raise HTTPException(status_code=403, detail="No tienes permiso sobre este bien")
     actuales = list(bien.codigos_inventario) if isinstance(bien.codigos_inventario, list) else []
     etiqueta = f"[{data.anio.strip()}] {data.codigo_sticker.strip().upper()}" if data.anio.strip() else data.codigo_sticker.strip().upper()
     if etiqueta not in actuales:
@@ -348,7 +350,7 @@ def actualizar_bien(codigo: str, data: BienUpdate, db: Session = Depends(get_db)
     bien = db.query(Bien).filter(Bien.codigo == codigo.upper()).first()
     if not bien:
         raise HTTPException(status_code=404, detail="Bien no encontrado")
-    if not puede_ver_todo(user) and bien.propietario != user.email:
+    if not puede_ver_todo(user) and (bien.propietario or '').strip().lower() != (user.email or '').strip().lower():
         raise HTTPException(status_code=403, detail="No tienes permiso sobre este bien")
 
     for campo, valor in data.model_dump(exclude_unset=True).items():
@@ -445,6 +447,8 @@ def registrar_movimiento_bien(data: MovimientoBienCreate, db: Session = Depends(
     bien = db.query(Bien).filter(Bien.codigo == data.codigo_bien.strip().upper()).first()
     if not bien:
         raise HTTPException(status_code=404, detail="Bien no encontrado")
+    if not puede_ver_todo(user) and (bien.propietario or "").strip().lower() != (user.email or "").strip().lower():
+        raise HTTPException(status_code=403, detail="No tienes permiso para mover bienes de otro usuario")
 
     if tipo == "SALIDA":
         bien.estado = "SALIDA"
