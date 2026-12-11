@@ -7,6 +7,9 @@ import subprocess
 import urllib.request
 import openpyxl
 from openpyxl.drawing.image import Image as XLImage
+from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
+from openpyxl.drawing.xdr import XDRPositiveSize2D
+from openpyxl.utils.units import pixels_to_EMU
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -83,13 +86,38 @@ def _insertar_escudo_en_hoja(ws):
     if not ruta_escudo or not ruta_escudo.exists():
         return
     try:
+        ws._images = []
         img = XLImage(str(ruta_escudo))
-        img.width = 64
-        img.height = 64
-        ws.add_image(img, "A1")
-    except Exception:
-        pass
+        lado_px = 72
+        img.width = lado_px
+        img.height = lado_px
 
+        col_a_px = (ws.column_dimensions["A"].width or 4) * 7.5
+        col_b_px = (ws.column_dimensions["B"].width or 23) * 7.5
+        ancho_bloque_px = col_a_px + col_b_px
+
+        alto_bloque_pt = sum((ws.row_dimensions[r].height or 16) for r in range(1, 7))
+        alto_bloque_px = alto_bloque_pt * (96.0 / 72.0)
+
+        off_x = max(2, int((ancho_bloque_px - lado_px) / 2))
+        off_y = max(2, int((alto_bloque_px - lado_px) / 2))
+
+        marker = AnchorMarker(
+            col=0,
+            colOff=pixels_to_EMU(off_x),
+            row=0,
+            rowOff=pixels_to_EMU(off_y),
+        )
+        size = XDRPositiveSize2D(pixels_to_EMU(lado_px), pixels_to_EMU(lado_px))
+        ws.add_image(img, OneCellAnchor(_from=marker, ext=size))
+    except Exception:
+        try:
+            img = XLImage(str(ruta_escudo))
+            img.width = 72
+            img.height = 72
+            ws.add_image(img, "B1")
+        except Exception:
+            pass
 
 class BienDocItem(BaseModel):
     codigo: Optional[str] = ""
