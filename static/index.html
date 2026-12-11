@@ -2620,19 +2620,23 @@ table thead th {
     return rows.map(tr => {
       const tds = Array.from(tr.querySelectorAll("td"));
       if (!tds.length) return null;
-      const raw0 = (tds[0].textContent || "").trim();
-      const partes0 = raw0.split(/\s+/);
-      const codigo = partes0[0] || "";
-      const cbMatch = raw0.match(/CB:\s*(\S+)/i);
+      const primero = tds[0].querySelector("strong, b, div, span") || tds[0];
+      const raw0 = (primero.textContent || tds[0].textContent || "").trim();
+      const full0 = (tds[0].innerText || tds[0].textContent || "").trim();
+      const cbMatch = full0.match(/CB:\s*([^\s
+]+)/i);
+      const codigoLimpio = raw0.replace(/CB:.*$/i, "").trim().split(/\s+/)[0] || "";
       return {
-        codigo: codigo,
-        codigo_barras: cbMatch ? cbMatch[1] : "",
+        codigo: codigoLimpio,
+        codigo_barras: cbMatch ? cbMatch[1].trim() : "",
         nombre: (tds[1]?.textContent || "").trim(),
         serie: (tds[2]?.textContent || "").trim(),
         marca: (tds[3]?.textContent || "").trim(),
         ubicacion: (tds[4]?.textContent || "").trim(),
         estado: (tds[5]?.textContent || "ACTIVO").trim()
       };
+    }).filter(x => x && x.codigo);
+  };
     }).filter(x => x && x.codigo);
   }
 
