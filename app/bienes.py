@@ -387,8 +387,9 @@ def importar_bienes_masivo(data: ImportarBienesRequest, db: Session = Depends(ge
         modelo = str(item.get("modelo") or "").strip().upper() or None
         prop = str(item.get("propietario") or user.email).strip().lower()
 
+        barras = str(item.get("codigo_barras") or item.get("codigoBarras") or "").strip() or None
         db.add(Bien(
-            codigo=codigo, nombre=nombre, serie=serie, unidad=unidad,
+            codigo=codigo, codigo_barras=barras, nombre=nombre, serie=serie, unidad=unidad,
             grupo=grupo, modelo=modelo, propietario=prop, estado="ACTIVO",
             codigos_inventario=[codigo]
         ))
