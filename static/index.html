@@ -1236,7 +1236,9 @@ table thead th {
       document.getElementById("loading").style.display = "block";
       const data = await apiFetch("/api/bienes");
       document.getElementById("loading").style.display = "none";
-      inventarioActualLista = soloInactivos ? data.filter(x => x.estado !== "ACTIVO") : data;
+      inventarioActualLista = soloInactivos
+        ? data.filter(x => String(x.estado || "").toUpperCase() !== "ACTIVO")
+        : data.filter(x => String(x.estado || "").toUpperCase() === "ACTIVO");
       renderTablaStockItems(inventarioActualLista);
       document.getElementById("cardResumenInventario").style.display = inventarioActualLista.length ? "block" : "none";
       renderizarResumenInventario();
@@ -3751,6 +3753,146 @@ table thead th {
       if (btn) btn.disabled = false;
     }
   }
+</script>
+
+
+<script id="orecom-historial-ficha-reporte">
+  window._ultimosMovimientosReporte = window._ultimosMovimientosReporte || [];
+
+  function mejorarTablaHistorialMovimientos() {
+    const cont = document.getElementById("historialTable");
+    if (!cont) return;
+    const tabla = cont.querySelector("table");
+    if (!tabla) return;
+
+    const thRow = tabla.querySelector("thead tr");
+    if (thRow && !thRow.querySelector("th.col-ficha-hist")) {
+      const th = document.createElement("th");
+      th.className = "col-ficha-hist";
+      th.textContent = "FICHA";
+      thRow.appendChild(th);
+    }
+
+    const filas = Array.from(tabla.querySelectorAll("tbody tr"));
+    filas.forEach(tr => {
+      if (tr.querySelector("td.col-ficha-hist")) return;
+      const codTxt = (tr.cells[1]?.textContent || "").trim().toUpperCase();
+      const td = document.createElement("td");
+      td.className = "col-ficha-hist";
+      td.innerHTML = codTxt
+        ? `<button type="button" class="btn btn-primary btn-sm" onclick="verFichaBien('${codTxt.replace(/'/g, "")}')" title="Ver ficha y movimientos">?? Ficha</button>`
+        : "?";
+      tr.appendChild(td);
+    });
+  }
+
+  function generarReporteDetalladoHistorial() {
+    const filas = Array.from(document.querySelectorAll("#tablaHistorial tbody tr")).filter(r => r.style.display !== "none");
+    if (!filas.length) {
+      if (typeof notificar === "function") notificar("Primero genera el historial para armar el reporte.", "warning");
+      return;
+    }
+
+    const porBien = new Map();
+    filas.forEach(r => {
+      const fecha = (r.cells[0]?.textContent || "").trim();
+      const cod = (r.cells[1]?.textContent || "").trim().toUpperCase();
+      const bien = (r.cells[2]?.textContent || "").trim();
+      const serie = (r.cells[3]?.textContent || "").trim();
+      const tipo = (r.cells[4]?.textContent || "").trim().toUpperCase();
+      const obs = (r.cells[5]?.textContent || "").trim();
+      if (!porBien.has(cod)) {
+        porBien.set(cod, { codigo: cod, bien, serie, ultimoTipo: tipo, ultimaFecha: fecha, totalMovs: 0, detalle: [] });
+      }
+      const g = porBien.get(cod);
+      g.totalMovs += 1;
+      g.detalle.push(`${fecha} [${tipo}] ${obs}`.trim());
+    });
+
+    let panel = document.getElementById("panelReporteConsolidadoHist");
+    const contHist = document.getElementById("historialTable");
+    if (!panel && contHist && contHist.parentElement) {
+      panel = document.createElement("div");
+      panel.id = "panelReporteConsolidadoHist";
+      panel.style.marginTop = "16px";
+      contHist.parentElement.appendChild(panel);
+    }
+    if (!panel) return;
+
+    const grupos = Array.from(porBien.values());
+    panel.innerHTML = `
+      <div class="message info">
+        <strong>Reporte Consolidado del Periodo:</strong> ${filas.length} movimiento(s) en ${grupos.length} bien(es).
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>C?DIGO</th>
+              <th>BIEN</th>
+              <th>SERIE</th>
+              <th>?LTIMO MOV.</th>
+              <th>TOTAL MOVS.</th>
+              <th>TRAZABILIDAD</th>
+              <th>FICHA</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${grupos.map(g => `
+              <tr>
+                <td><strong>${g.codigo}</strong></td>
+                <td>${g.bien}</td>
+                <td>${g.serie}</td>
+                <td><span class="badge badge-info">${g.ultimoTipo || "?"}</span></td>
+                <td><strong>${g.totalMovs}</strong></td>
+                <td style="font-size:0.8rem;">${g.detalle.join(" | ")}</td>
+                <td><button type="button" class="btn btn-primary btn-sm" onclick="verFichaBien('${g.codigo.replace(/'/g, "")}')">?? Ficha</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    if (typeof exportarReporte === "function") exportarReporte();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof window.mostrarHistorial === "function" && !window._envueltoHistFicha) {
+        const origHist = window.mostrarHistorial;
+        window.mostrarHistorial = async function(...args) {
+          const r = await origHist.apply(this, args);
+          setTimeout(mejorarTablaHistorialMovimientos, 120);
+          return r;
+        };
+        window._envueltoHistFicha = true;
+      }
+
+      if (typeof window.filtrarMovimientosPorCodigo === "function" && !window._envueltoFilHist) {
+        const origFil = window.filtrarMovimientosPorCodigo;
+        window.filtrarMovimientosPorCodigo = function(...args) {
+          const r = origFil.apply(this, args);
+          mejorarTablaHistorialMovimientos();
+          return r;
+        };
+        window._envueltoFilHist = true;
+      }
+
+      const btnExp = document.querySelector('#reportes button[onclick*="exportarReporte"]');
+      if (btnExp && !document.getElementById("btnReporteCompletoHist")) {
+        const btnRep = document.createElement("button");
+        btnRep.type = "button";
+        btnRep.id = "btnReporteCompletoHist";
+        btnRep.className = "btn btn-info";
+        btnRep.textContent = "?? Reporte Completo + CSV";
+        btnRep.onclick = generarReporteDetalladoHistorial;
+        btnExp.insertAdjacentElement("afterend", btnRep);
+      }
+
+      mejorarTablaHistorialMovimientos();
+    }, 400);
+  });
 </script>
 
 </body>
