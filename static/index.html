@@ -806,7 +806,7 @@ table thead th {
     <div class="modal-box modal-lg">
       <h2 id="tituloFichaBien">📋 Ficha del Bien</h2>
       <div id="contenidoFichaBien"></div>
-      <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="cerrarModal('modalFichaBien')">Cerrar</button></div>
+      <div class="modal-actions"><button type="button" id="btnEliminarBienFicha" class="btn btn-danger" onclick="eliminarBienDesdeFichaActual()">??? Eliminar Bien</button><button type="button" class="btn btn-secondary" onclick="cerrarModal('modalFichaBien')">Cerrar</button></div>
     </div>
   </div>
 
@@ -3696,103 +3696,60 @@ table thead th {
   });
 </script>
 
+
 <script id="orecom-eliminar-bien-ficha">
-  async function confirmarYEliminarBienDesdeFicha(codigo, nombre = "", serie = "") {
-    const cod = String(codigo || "").trim().toUpperCase();
-    if (!cod) return;
+  window._codigoFichaBienActual = "";
 
-    const detalle = [nombre, serie ? `Serie: ${serie}` : ""].filter(Boolean).join(" | ");
-    const msgConfirm = detalle
-      ? `?Seguro que deseas ELIMINAR el bien ${cod} (${detalle})? Esta acci?n borrar? el bien y su historial de movimientos.`
-      : `?Seguro que deseas ELIMINAR el bien ${cod}? Esta acci?n borrar? el bien y su historial de movimientos.`;
+  (function() {
+    if (typeof window.verFichaBien === "function" && !window._wrapVerFichaEliminar) {
+      const orig = window.verFichaBien;
+      window.verFichaBien = function(codigo) {
+        window._codigoFichaBienActual = String(codigo || "").trim().toUpperCase();
+        return orig.apply(this, arguments);
+      };
+      window._wrapVerFichaEliminar = true;
+    }
+  })();
 
-    if (!confirm(msgConfirm)) return;
+  function obtenerCodigoDeFichaAbierta() {
+    if (window._codigoFichaBienActual) return window._codigoFichaBienActual;
+    const contTxt = (document.getElementById("contenidoFichaBien") || {}).innerText || "";
+    const m1 = contTxt.match(/C[o?]digo:\s*([A-Z0-9_-]+)/i);
+    if (m1) return m1[1].trim().toUpperCase();
+    const titTxt = (document.getElementById("tituloFichaBien") || {}).innerText || "";
+    const parts = titTxt.split(/\s+/);
+    return (parts[parts.length - 1] || "").trim().toUpperCase();
+  }
 
+  async function eliminarBienDesdeFichaActual() {
+    const cod = obtenerCodigoDeFichaAbierta();
+    if (!cod) {
+      alert("No se pudo identificar el c?digo del bien en esta ficha.");
+      return;
+    }
+    if (!confirm("?Seguro que deseas ELIMINAR definitivamente el bien " + cod + " y su historial de movimientos?")) {
+      return;
+    }
+    const btn = document.getElementById("btnEliminarBienFicha");
+    if (btn) btn.disabled = true;
     try {
-      const res = await apiFetch(`/api/bienes/${encodeURIComponent(cod)}`, { method: "DELETE" });
+      const res = await apiFetch("/api/bienes/" + encodeURIComponent(cod), { method: "DELETE" });
       if (typeof notificar === "function") {
-        notificar((res && res.mensaje) || `Bien ${cod} eliminado`, "success");
+        notificar((res && res.mensaje) || ("Bien " + cod + " eliminado"), "success");
       }
       if (typeof cerrarModal === "function") cerrarModal("modalFichaBien");
       if (typeof mostrarStock === "function") mostrarStock();
       if (typeof loadDashboard === "function") loadDashboard();
     } catch (err) {
       if (typeof notificar === "function") {
-        notificar("No se pudo eliminar el bien: " + err.message, "error");
+        notificar("Error al eliminar: " + err.message, "error");
       } else {
-        alert("No se pudo eliminar el bien: " + err.message);
+        alert("Error al eliminar: " + err.message);
       }
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
-
-  function inyectarBotonEliminarEnFicha() {
-    const modal = document.getElementById("modalFichaBien");
-    const cont = document.getElementById("contenidoFichaBien");
-    if (!modal || !cont) return;
-
-    const acciones = modal.querySelector(".modal-actions");
-    if (!acciones) return;
-
-    const tituloTxt = (document.getElementById("tituloFichaBien")?.textContent || "");
-    const matchCod = tituloTxt.match(/?\s*([A-Z0-9_-]+)/i);
-    const cod = matchCod ? matchCod[1].trim().toUpperCase() : "";
-
-    let btnEl = document.getElementById("btnEliminarBienFicha");
-    if (!cod) {
-      if (btnEl) btnEl.style.display = "none";
-      return;
-    }
-
-    const itemActual = Array.isArray(window.inventarioActualLista)
-      ? window.inventarioActualLista.find(x => String(x.codigo || "").toUpperCase() === cod)
-      : null;
-    const nomEsc = String((itemActual && itemActual.nombre) || "").replace(/'/g, "\'");
-    const serEsc = String((itemActual && itemActual.serie) || "").replace(/'/g, "\'");
-
-    if (!btnEl) {
-      btnEl = document.createElement("button");
-      btnEl.type = "button";
-      btnEl.id = "btnEliminarBienFicha";
-      btnEl.className = "btn btn-danger";
-      acciones.insertBefore(btnEl, acciones.firstChild);
-    }
-
-    btnEl.style.display = "inline-flex";
-    btnEl.textContent = `??? Eliminar Bien (${cod})`;
-    btnEl.onclick = () => confirmarYEliminarBienDesdeFicha(cod, nomEsc, serEsc);
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    setTimeout(() => {
-      if (typeof window.verFichaBien === "function" && !window._envueltoEliminarFicha) {
-        const origFicha = window.verFichaBien;
-        window.verFichaBien = async function(...args) {
-          const r = await origFicha.apply(this, args);
-          setTimeout(inyectarBotonEliminarEnFicha, 150);
-          setTimeout(inyectarBotonEliminarEnFicha, 500);
-          return r;
-        };
-        window._envueltoEliminarFicha = true;
-      }
-    }, 350);
-  });
-</script>
-
-
-<script id="orecom-eliminar-bien-ficha-obs">
-  document.addEventListener("DOMContentLoaded", () => {
-    const cont = document.getElementById("contenidoFichaBien");
-    const modal = document.getElementById("modalFichaBien");
-    if (cont && typeof MutationObserver !== "undefined" && !window._obsFichaEliminar) {
-      const obs = new MutationObserver(() => {
-        if (modal && modal.classList.contains("active") && typeof inyectarBotonEliminarEnFicha === "function") {
-          inyectarBotonEliminarEnFicha();
-        }
-      });
-      obs.observe(cont, { childList: true, subtree: true });
-      window._obsFichaEliminar = true;
-    }
-  });
 </script>
 
 </body>
