@@ -478,3 +478,24 @@ def registrar_movimiento_bien(data: MovimientoBienCreate, db: Session = Depends(
     db.refresh(mov)
     registrar_auditoria(db, user.email, "MOV_BIENES", tipo, bien.codigo, data.observaciones or "")
     return {"ok": True, "mensaje": f"✅ Movimiento {tipo} registrado para {bien.codigo}", "estado_bien": bien.estado}
+
+@router.delete("/bienes/{codigo}")
+def eliminar_bien(
+    codigo: str,
+    db: Session = Depends(get_db),
+    user: Usuario = Depends(obtener_usuario_actual),
+):
+    if getattr(user, "rol", "") == "INVITADO":
+        raise HTTPException(status_code=403, detail="Modo invitado: solo lectura")
+    cod = (codigo or "").strip().upper()
+    bien = db.query(Bien).filter(Bien.codigo == cod).first()
+    if not bien:
+        raise HTTPException(status_code=404, detail="Bien no encontrado")
+    if not puede_ver_todo(user) and (bien.propietario or "").strip().lower() != (user.email or "").strip().lower():
+        raise HTTPException(status_code=403, detail="No tienes permiso para eliminar este bien")
+
+    db.query(MovimientoBien).filter(MovimientoBien.codigo_bien == cod).delete(synchronize_session=False)
+    db.delete(bien)
+    db.commit()
+    registrar_auditoria(db, user.email, "BIENES", "ELIMINAR", cod, f"Eliminado: {bien.nombre}")
+    return {"ok": True, "mensaje": f"Bien {cod} eliminado correctamente"}

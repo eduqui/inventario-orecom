@@ -3695,6 +3695,89 @@ table thead th {
     }, 300);
   });
 </script>
+
+<script id="orecom-eliminar-bien-ficha">
+  async function confirmarYEliminarBienDesdeFicha(codigo, nombre = "", serie = "") {
+    const cod = String(codigo || "").trim().toUpperCase();
+    if (!cod) return;
+
+    const detalle = [nombre, serie ? `Serie: ${serie}` : ""].filter(Boolean).join(" | ");
+    const msgConfirm = detalle
+      ? `?Seguro que deseas ELIMINAR el bien ${cod} (${detalle})? Esta acci?n borrar? el bien y su historial de movimientos.`
+      : `?Seguro que deseas ELIMINAR el bien ${cod}? Esta acci?n borrar? el bien y su historial de movimientos.`;
+
+    if (!confirm(msgConfirm)) return;
+
+    try {
+      const res = await apiFetch(`/api/bienes/${encodeURIComponent(cod)}`, { method: "DELETE" });
+      if (typeof notificar === "function") {
+        notificar((res && res.mensaje) || `Bien ${cod} eliminado`, "success");
+      }
+      if (typeof cerrarModal === "function") cerrarModal("modalFichaBien");
+      if (typeof mostrarStock === "function") mostrarStock();
+      if (typeof loadDashboard === "function") loadDashboard();
+    } catch (err) {
+      if (typeof notificar === "function") {
+        notificar("No se pudo eliminar el bien: " + err.message, "error");
+      } else {
+        alert("No se pudo eliminar el bien: " + err.message);
+      }
+    }
+  }
+
+  function inyectarBotonEliminarEnFicha() {
+    const modal = document.getElementById("modalFichaBien");
+    const cont = document.getElementById("contenidoFichaBien");
+    if (!modal || !cont) return;
+
+    const acciones = modal.querySelector(".modal-actions");
+    if (!acciones) return;
+
+    const tituloTxt = (document.getElementById("tituloFichaBien")?.textContent || "");
+    const matchCod = tituloTxt.match(/?\s*([A-Z0-9_-]+)/i);
+    const cod = matchCod ? matchCod[1].trim().toUpperCase() : "";
+
+    let btnEl = document.getElementById("btnEliminarBienFicha");
+    if (!cod) {
+      if (btnEl) btnEl.style.display = "none";
+      return;
+    }
+
+    const itemActual = Array.isArray(window.inventarioActualLista)
+      ? window.inventarioActualLista.find(x => String(x.codigo || "").toUpperCase() === cod)
+      : null;
+    const nomEsc = String((itemActual && itemActual.nombre) || "").replace(/'/g, "\'");
+    const serEsc = String((itemActual && itemActual.serie) || "").replace(/'/g, "\'");
+
+    if (!btnEl) {
+      btnEl = document.createElement("button");
+      btnEl.type = "button";
+      btnEl.id = "btnEliminarBienFicha";
+      btnEl.className = "btn btn-danger";
+      acciones.insertBefore(btnEl, acciones.firstChild);
+    }
+
+    btnEl.style.display = "inline-flex";
+    btnEl.textContent = `??? Eliminar Bien (${cod})`;
+    btnEl.onclick = () => confirmarYEliminarBienDesdeFicha(cod, nomEsc, serEsc);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof window.verFichaBien === "function" && !window._envueltoEliminarFicha) {
+        const origFicha = window.verFichaBien;
+        window.verFichaBien = async function(...args) {
+          const r = await origFicha.apply(this, args);
+          setTimeout(inyectarBotonEliminarEnFicha, 150);
+          setTimeout(inyectarBotonEliminarEnFicha, 500);
+          return r;
+        };
+        window._envueltoEliminarFicha = true;
+      }
+    }, 350);
+  });
+</script>
+
 </body>
 </html>
 
