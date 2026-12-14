@@ -1760,29 +1760,113 @@ table thead th {
 
     function descargarPlantillaMateriales() {
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["DESCRIPCION", "MARCA", "MODELO", "UNIDAD", "STOCK_INICIAL"], ["Cable UTP Cat 6", "Furukawa", "CAT6", "ROLLO", 20]]), "Materiales");
+      const filas = [
+        ["ID", "DESCRIPCION", "MARCA", "MODELO", "UNIDAD", "STOCK_INICIAL", "ESTADO", "UBICACION", "PROPIETARIO"],
+        ["", "CABLE UTP CAT 6", "FURUKAWA", "CAT6", "ROLLO", 20, "ACTIVO", "ALMACEN ORECOM", miEmail() || "equintana@mpfn.gob.pe"]
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), "Materiales");
       XLSX.writeFile(wb, "Plantilla_Materiales_ORECOM.xlsx");
     }
 
     function leerExcelMateriales() {
       const f = document.getElementById("excelMateriales").files?.[0];
-      if (!f) return;
+      if (!f) {
+        if (typeof notificar === "function") notificar("Seleccione un archivo Excel (.xlsx)", "warning");
+        return;
+      }
       const rd = new FileReader();
       rd.onload = e => {
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
         registrosValidosMateriales = [];
+        if (!rows.length) {
+          document.getElementById("resultadoAnalisisMateriales").innerHTML = `<div class="message warning">El archivo est? vac?o.</div>`;
+          return;
+        }
+
+        const norm = typeof normalizarEncabezadoExcel === "function"
+          ? normalizarEncabezadoExcel
+          : (h) => String(h || "").trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+        const headersNorm = (rows[0] || []).map(norm);
+        const tieneColId = headersNorm[0] === "ID" || headersNorm[0] === "CODIGO";
+        const idxCol = (aliases, fallback) => {
+          for (const a of aliases) {
+            const pos = headersNorm.indexOf(a);
+            if (pos !== -1) return pos;
+          }
+          return fallback;
+        };
+
+        const iId = tieneColId ? idxCol(["ID", "CODIGO"], 0) : -1;
+        const iDesc = idxCol(["DESCRIPCION", "NOMBRE", "MATERIAL"], tieneColId ? 1 : 0);
+        const iMarca = idxCol(["MARCA"], tieneColId ? 2 : 1);
+        const iModelo = idxCol(["MODELO"], tieneColId ? 3 : 2);
+        const iUnidad = idxCol(["UNIDAD", "U_M", "UM"], tieneColId ? 4 : 3);
+        const iStock = idxCol(["STOCK_INICIAL", "STOCK", "CANTIDAD"], tieneColId ? 5 : 4);
+        const iEstado = idxCol(["ESTADO"], -1);
+        const iUbic = idxCol(["UBICACION", "DOCUMENTO", "DOC", "ALMACEN"], -1);
+        const iProp = idxCol(["PROPIETARIO", "USUARIO", "RESPONSABLE"], -1);
+
         for (let i = 1; i < rows.length; i++) {
           const r = rows[i] || [];
-          if (r[0]) registrosValidosMateriales.push({ descripcion: String(r[0]).trim(), marca: String(r[1] || "").trim(), modelo: String(r[2] || "").trim(), unidad: String(r[3] || "UNIDAD").trim(), stock: Number(r[4]) || 0 });
+          const desc = String(r[iDesc] ?? "").trim();
+          if (!desc) continue;
+
+          const idVal = iId >= 0 ? String(r[iId] ?? "").trim() : "";
+          const marca = String(r[iMarca] ?? "").trim();
+          const modelo = String(r[iModelo] ?? "").trim();
+          const unidad = String(r[iUnidad] ?? "UNIDAD").trim().toUpperCase() || "UNIDAD";
+          const stockNum = Number(String(r[iStock] ?? "0").replace(/,/g, "."));
+          const stock = Number.isFinite(stockNum) && stockNum >= 0 ? stockNum : 0;
+          const estado = iEstado >= 0 ? (String(r[iEstado] ?? "").trim().toUpperCase() || "ACTIVO") : "ACTIVO";
+          const ubicacion = iUbic >= 0 ? String(r[iUbic] ?? "").trim() : "";
+          const propietario = iProp >= 0 ? (String(r[iProp] ?? "").trim() || miEmail() || null) : (miEmail() || null);
+
+          registrosValidosMateriales.push({
+            id: idVal || null,
+            descripcion: desc,
+            marca,
+            modelo,
+            unidad,
+            stock,
+            estado,
+            documento: ubicacion,
+            ubicacion,
+            propietario
+          });
         }
-        document.getElementById("resultadoAnalisisMateriales").innerHTML = `<div class="message success">Válidos: <strong>${registrosValidosMateriales.length}</strong></div>`;
+
+        document.getElementById("resultadoAnalisisMateriales").innerHTML = `<div class="message success">V?lidos para importar: <strong>${registrosValidosMateriales.length}</strong></div>`;
+        const prevWrap = document.getElementById("previewMateriales");
+        const tablaPrev = document.getElementById("tablaPreviewMateriales");
+        if (prevWrap && tablaPrev) {
+          prevWrap.style.display = registrosValidosMateriales.length ? "block" : "none";
+          tablaPrev.querySelector("thead").innerHTML = `<tr><th>ID</th><th>Descripci?n</th><th>Marca</th><th>Modelo</th><th>Unidad</th><th>Stock</th><th>Estado</th><th>Ubicaci?n</th><th>Propietario</th></tr>`;
+          tablaPrev.querySelector("tbody").innerHTML = registrosValidosMateriales.slice(0, 50).map(x => `
+            <tr>
+              <td>${x.id || "Auto"}</td>
+              <td><strong>${x.descripcion}</strong></td>
+              <td>${x.marca || "?"}</td>
+              <td>${x.modelo || "?"}</td>
+              <td>${x.unidad}</td>
+              <td><strong>${x.stock}</strong></td>
+              <td>${x.estado}</td>
+              <td>${x.ubicacion || "?"}</td>
+              <td>${x.propietario || "?"}</td>
+            </tr>
+          `).join("");
+        }
         document.getElementById("btnImportarMateriales").style.display = registrosValidosMateriales.length ? "inline-flex" : "none";
       };
       rd.readAsArrayBuffer(f);
     }
 
     async function importarMateriales() {
+      if (!registrosValidosMateriales.length) {
+        if (typeof notificar === "function") notificar("Primero cargue y valide un archivo Excel", "warning");
+        return;
+      }
       const res = await apiFetch("/api/materiales/importar-masivo", { method: "POST", body: JSON.stringify({ materiales: registrosValidosMateriales }) });
       notificar(`Materiales insertados: ${res.insertados}`, "success");
       cargarMateriales();
