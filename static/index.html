@@ -3778,6 +3778,23 @@ table thead th {
   });
 </script>
 
+
+<script id="orecom-eliminar-bien-ficha-obs">
+  document.addEventListener("DOMContentLoaded", () => {
+    const cont = document.getElementById("contenidoFichaBien");
+    const modal = document.getElementById("modalFichaBien");
+    if (cont && typeof MutationObserver !== "undefined" && !window._obsFichaEliminar) {
+      const obs = new MutationObserver(() => {
+        if (modal && modal.classList.contains("active") && typeof inyectarBotonEliminarEnFicha === "function") {
+          inyectarBotonEliminarEnFicha();
+        }
+      });
+      obs.observe(cont, { childList: true, subtree: true });
+      window._obsFichaEliminar = true;
+    }
+  });
+</script>
+
 </body>
 </html>
 
