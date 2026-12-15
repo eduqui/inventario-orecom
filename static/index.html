@@ -3930,7 +3930,7 @@ table thead th {
 
     if (typeof renderizarTablaStockItems === "function") {
       renderizarTablaStockItems(inventarioActualLista);
-    } else if (typeof mostrarStock === "function" && typeof window._renderTablaDirecto === "function") {
+    } else if (typeof window._renderTablaDirecto === "function") {
       window._renderTablaDirecto(inventarioActualLista);
     } else {
       const tbody = document.querySelector("#stockTable tbody");
@@ -3974,17 +3974,14 @@ table thead th {
 
     const wrap = document.createElement("div");
     wrap.id = "bloqueBuscadorInventario";
-    wrap.style.cssText = "display:flex;align-items:center;gap:6px;margin-left:auto;min-width:260px;flex:0 1 360px;";
-    wrap.innerHTML = `
-      <input
-        type="text"
-        id="buscadorInventarioRapido"
-        placeholder="?? Buscar c?digo, barras, serie, bien..."
-        oninput="aplicarFiltroBuscadorInventario()"
-        style="width:100%;padding:7px 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:0.88rem;"
-      />
-      <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarBuscadorInventario()" title="Limpiar b?squeda">?</button>
-    `;
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:6px;margin-left:auto;width:auto;max-width:300px;";
+    wrap.innerHTML = [
+      '<input type="text" id="buscadorInventarioRapido"',
+      ' placeholder="Buscar c\u00f3digo, barras, serie, bien..."',
+      ' oninput="aplicarFiltroBuscadorInventario()"',
+      ' style="width:240px;max-width:100%;padding:6px 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:0.86rem;" />',
+      '<button type="button" class="btn btn-secondary btn-sm" onclick="limpiarBuscadorInventario()" title="Limpiar">X</button>'
+    ].join("");
     barra.appendChild(wrap);
   }
 
@@ -4012,7 +4009,6 @@ table thead th {
     }, 350);
   });
 </script>
-
 </body>
 </html>
 
