@@ -3895,6 +3895,124 @@ table thead th {
   });
 </script>
 
+
+<script id="orecom-buscador-inventario">
+  window._inventarioBaseCargado = window._inventarioBaseCargado || [];
+  window._modoSoloInactivosInv = window._modoSoloInactivosInv || false;
+
+  function aplicarFiltroBuscadorInventario() {
+    const inp = document.getElementById("buscadorInventarioRapido");
+    const q = String((inp && inp.value) || "").trim().toLowerCase();
+    const base = Array.isArray(window._inventarioBaseCargado) ? window._inventarioBaseCargado : [];
+
+    if (!q) {
+      inventarioActualLista = base.slice();
+    } else {
+      inventarioActualLista = base.filter(x => {
+        const campos = [
+          x.codigo,
+          x.codigoBarras,
+          x.codigo_barras,
+          x.nombre,
+          x.descripcion,
+          x.serie,
+          x.unidad,
+          x.marca,
+          x.grupo,
+          x.ubicacion,
+          x.propietario,
+          x.usuario,
+          x.estado
+        ];
+        return campos.some(v => String(v || "").toLowerCase().includes(q));
+      });
+    }
+
+    if (typeof renderizarTablaStockItems === "function") {
+      renderizarTablaStockItems(inventarioActualLista);
+    } else if (typeof mostrarStock === "function" && typeof window._renderTablaDirecto === "function") {
+      window._renderTablaDirecto(inventarioActualLista);
+    } else {
+      const tbody = document.querySelector("#stockTable tbody");
+      if (tbody) {
+        Array.from(tbody.rows).forEach(tr => {
+          tr.style.display = tr.textContent.toLowerCase().includes(q) ? "" : "none";
+        });
+      }
+    }
+  }
+
+  function limpiarBuscadorInventario() {
+    const inp = document.getElementById("buscadorInventarioRapido");
+    if (inp) inp.value = "";
+    aplicarFiltroBuscadorInventario();
+  }
+
+  function inyectarBuscadorEnInventario() {
+    if (document.getElementById("bloqueBuscadorInventario")) return;
+    const btnSoloInact = Array.from(document.querySelectorAll("button")).find(
+      b => (b.textContent || "").includes("Solo Bajas / Inactivos")
+    );
+    const barra = btnSoloInact ? btnSoloInact.parentElement : null;
+    if (!barra) return;
+
+    barra.style.display = "flex";
+    barra.style.flexWrap = "wrap";
+    barra.style.alignItems = "center";
+    barra.style.justifyContent = "space-between";
+    barra.style.gap = "10px";
+
+    let grupoBotones = barra.querySelector(".grupo-botones-inv");
+    if (!grupoBotones) {
+      grupoBotones = document.createElement("div");
+      grupoBotones.className = "grupo-botones-inv";
+      grupoBotones.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;";
+      const hijos = Array.from(barra.children);
+      hijos.forEach(h => grupoBotones.appendChild(h));
+      barra.appendChild(grupoBotones);
+    }
+
+    const wrap = document.createElement("div");
+    wrap.id = "bloqueBuscadorInventario";
+    wrap.style.cssText = "display:flex;align-items:center;gap:6px;margin-left:auto;min-width:260px;flex:0 1 360px;";
+    wrap.innerHTML = `
+      <input
+        type="text"
+        id="buscadorInventarioRapido"
+        placeholder="?? Buscar c?digo, barras, serie, bien..."
+        oninput="aplicarFiltroBuscadorInventario()"
+        style="width:100%;padding:7px 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:0.88rem;"
+      />
+      <button type="button" class="btn btn-secondary btn-sm" onclick="limpiarBuscadorInventario()" title="Limpiar b?squeda">?</button>
+    `;
+    barra.appendChild(wrap);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      inyectarBuscadorEnInventario();
+
+      if (typeof window.mostrarStock === "function" && !window._envueltoMostrarStockBuscador) {
+        const origStock = window.mostrarStock;
+        window.mostrarStock = async function(soloInactivos = false, ...rest) {
+          window._modoSoloInactivosInv = Boolean(soloInactivos);
+          const r = await origStock.apply(this, [soloInactivos, ...rest]);
+          window._inventarioBaseCargado = Array.isArray(window.inventarioActualLista)
+            ? window.inventarioActualLista.slice()
+            : [];
+          inyectarBuscadorEnInventario();
+          const inp = document.getElementById("buscadorInventarioRapido");
+          if (inp && inp.value.trim()) {
+            aplicarFiltroBuscadorInventario();
+          }
+          return r;
+        };
+        window._envueltoMostrarStockBuscador = true;
+      }
+    }, 350);
+  });
+</script>
+
 </body>
 </html>
 
