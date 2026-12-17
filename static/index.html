@@ -1957,7 +1957,7 @@ table thead th {
           <td>${r.nombre || "-"}</td>
           <td>${r.serie || "-"}</td>
           <td>${r.marca || "-"}</td>
-          <td>${r.ubicacion || "-"}</td>
+          <td>${r.ubicacion || "-"}${r.usuario ? `<br><small style="color:#475569;">&#128100; ${r.usuario}</small>` : ""}</td>
           <td>${estadoBadge}</td>
           <td>${fichaBtn}</td>
         </tr>`;
@@ -2854,7 +2854,7 @@ table thead th {
       const cbMatch = full0.match(/CB:\s*([^\s\n]+)/i);
       const codigoLimpio = raw0.replace(/CB:.*$/i, "").trim().split(/\s+/)[0] || "";
       const estLimpio = limpiarTextoEstadoBusqueda(tds[5]?.textContent || "ACTIVO");
-      const esMatriz = /NO EN INVENTARIO|MATRIZ|CAT[A?]LOGO/i.test(estLimpio);
+      const esMatriz = /NO EN INVENTARIO|MATRIZ|CAT?LOGO/i.test(estLimpio);
       return {
         codigo: codigoLimpio,
         codigo_barras: cbMatch ? cbMatch[1].trim() : "",
@@ -4084,6 +4084,55 @@ table thead th {
       window._obsUsrUbiBusq = true;
     }
     setTimeout(actualizarUsrUbiEnBusqueda, 500);
+  });
+</script>
+<script id="orecom-matriz-usr-ubi-hoja">
+  function pintarUsuarioUbicacionEnBusqueda() {
+    const cont = document.getElementById("buscar");
+    if (!cont) return;
+    const datos = window._ultimosResultadosBusqueda || window.resultadosBusquedaActual || [];
+    const mapa = new Map();
+    if (Array.isArray(datos)) {
+      datos.forEach(item => {
+        const c = String(item.codigo || item.Codigo || "").trim().toUpperCase();
+        if (c) {
+          mapa.set(c, {
+            usuario: String(item.usuario || item.USUARIO || item.Usuario || "").trim(),
+            ubicacion: String(item.ubicacion || item.UBICACION || item.Ubicacion || "").trim()
+          });
+        }
+      });
+    }
+
+    cont.querySelectorAll("tbody tr").forEach(tr => {
+      if (tr.dataset.pintoUsrUbi === "1") return;
+      const cod = (tr.cells[0]?.innerText || "").trim().toUpperCase();
+      const info = mapa.get(cod) || {};
+      const u = info.usuario || String(tr.dataset.usuario || "").trim();
+      const ubi = info.ubicacion || String(tr.dataset.ubicacion || "").trim();
+      if (u || ubi) {
+        const destino = tr.cells[4] || tr.cells[3] || tr.cells[2];
+        if (destino && !destino.textContent.includes("Usuario:") && !destino.textContent.includes("Ubic.:")) {
+          const tag = document.createElement("div");
+          tag.style.cssText = "font-size:0.78rem;color:#334155;margin-top:3px;";
+          tag.textContent = [
+            u ? "Usuario: " + u : "",
+            ubi ? "Ubic.: " + ubi : ""
+          ].filter(Boolean).join(" | ");
+          destino.appendChild(tag);
+        }
+      }
+      tr.dataset.pintoUsrUbi = "1";
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const target = document.getElementById("buscar") || document.body;
+    if (target && typeof MutationObserver !== "undefined" && !window._obsUsrUbiHoja) {
+      const obs = new MutationObserver(() => setTimeout(pintarUsuarioUbicacionEnBusqueda, 60));
+      obs.observe(target, { childList: true, subtree: true });
+      window._obsUsrUbiHoja = true;
+    }
   });
 </script>
 </body>

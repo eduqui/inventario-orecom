@@ -135,6 +135,8 @@ def busqueda_global_bienes(q: str = "", db: Session = Depends(get_db)):
             "en_inventario": False,
             "codigo": cod,
             "codigo_barras": bar,
+            "usuario": getattr(m, "usuario", "") or "",
+            "ubicacion": getattr(m, "ubicacion", "") or "",
             "nombre": m.nombre or "",
             "serie": m.serie or "",
             "marca": getattr(m, "unidad", "") or m.modelo or "",

@@ -56,6 +56,8 @@ class BaseMatriz(Base):
     __tablename__ = "base_matriz"
     codigo = Column(String(50), primary_key=True)
     codigo_barras = Column(String(20), index=True)
+    usuario = Column(String(200))
+    ubicacion = Column(String(250))
     nombre = Column(Text, nullable=False)
     serie = Column(String(100))
     unidad = Column(String(100), default="UNIDAD")
