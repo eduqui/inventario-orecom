@@ -4009,6 +4009,38 @@ table thead th {
     }, 350);
   });
 </script>
+<script id="orecom-busqueda-matriz-usr-ubi">
+  function enriquecerResultadosBusquedaMatriz() {
+    const cont = document.getElementById("resultadosBuscar") || document.getElementById("resultadoBusqueda");
+    if (!cont) return;
+    const rows = cont.querySelectorAll("tbody tr");
+    rows.forEach(tr => {
+      if (tr.dataset.enriquecidoMatriz === "1") return;
+      const u = (tr.dataset.usuario || "").trim();
+      const ubi = (tr.dataset.ubicacion || "").trim();
+      if ((u || ubi) && !tr.textContent.includes("Usuario:") && !tr.textContent.includes("Ubicaci\u00f3n:")) {
+        const extra = document.createElement("div");
+        extra.style.cssText = "font-size:0.78rem;color:#475569;margin-top:2px;";
+        extra.textContent = [
+          u ? "Usuario: " + u : "",
+          ubi ? "Ubicaci\u00f3n: " + ubi : ""
+        ].filter(Boolean).join(" | ");
+        const celdaDesc = tr.cells[2] || tr.cells[1] || tr.cells[0];
+        if (celdaDesc) celdaDesc.appendChild(extra);
+      }
+      tr.dataset.enriquecidoMatriz = "1";
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const target = document.getElementById("buscar") || document.body;
+    if (target && typeof MutationObserver !== "undefined" && !window._obsBusquedaMatriz) {
+      const obs = new MutationObserver(() => enriquecerResultadosBusquedaMatriz());
+      obs.observe(target, { childList: true, subtree: true });
+      window._obsBusquedaMatriz = true;
+    }
+  });
+</script>
 </body>
 </html>
 

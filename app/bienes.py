@@ -143,6 +143,8 @@ def indice_matriz(db: Session = Depends(get_db), user: Usuario = Depends(obtener
         item = {
             "codigo": m.codigo,
             "codigoBarras": m.codigo_barras or "",
+            "usuario": getattr(m, "usuario", "") or "",
+            "ubicacion": getattr(m, "ubicacion", "") or "",
             "nombre": m.nombre,
             "serie": m.serie or "",
             "unidad": m.unidad or "UNIDAD",
