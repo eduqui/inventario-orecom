@@ -4135,6 +4135,58 @@ table thead th {
     }
   });
 </script>
+<script id="orecom-ref-buscar-bien">
+  // Puedes poner aqu? referencias r?pidas si las tienes a mano: { "74089500P830": { usuario: "ALVARADO ORTIZ CHRISTOPHER FRAN", ubicacion: "01? DESPACHO..." } }
+  window._refMatrizBuscar = window._refMatrizBuscar || {};
+
+  function ponerReferenciaEnBuscarBien() {
+    const tablas = Array.from(document.querySelectorAll("table"));
+    tablas.forEach(tbl => {
+      const ths = Array.from(tbl.querySelectorAll("th"));
+      if (!ths.length) return;
+
+      // Limpiar encabezados con ? en la tabla de Buscar Bien
+      ths.forEach(th => {
+        const t = (th.textContent || "").trim();
+        if (/^C\?DIGO$/i.test(t)) th.textContent = "C?DIGO";
+        else if (/^DESCRIPCI\?N$/i.test(t)) th.textContent = "DESCRIPCI?N";
+        else if (/^UBICACI\?N$/i.test(t)) th.textContent = "UBICACI?N";
+      });
+
+      const esTablaBuscar = ths.some(th => /ESTADO/i.test(th.textContent || "")) &&
+                            ths.some(th => /SERIE/i.test(th.textContent || ""));
+      if (!esTablaBuscar) return;
+
+      tbl.querySelectorAll("tbody tr").forEach(tr => {
+        if (tr.dataset.refMostrada === "1") return;
+        const cod = (tr.cells[0]?.innerText || "").split("
+")[0].trim().toUpperCase();
+        const ref = window._refMatrizBuscar[cod] || {};
+        const usr = String(ref.usuario || tr.dataset.usuario || "").trim();
+        const ubi = String(ref.ubicacion || tr.cells[4]?.innerText || "").trim();
+
+        const celdaDesc = tr.cells[1];
+        if (celdaDesc && (usr || ubi) && !celdaDesc.querySelector(".ref-matriz-linea")) {
+          const div = document.createElement("div");
+          div.className = "ref-matriz-linea";
+          div.style.cssText = "font-size:0.76rem;color:#475569;margin-top:2px;";
+          div.textContent = [
+            usr ? "Usuario: " + usr : "",
+            ubi ? "Ubicaci?n: " + ubi : ""
+          ].filter(Boolean).join(" | ");
+          celdaDesc.appendChild(div);
+        }
+        tr.dataset.refMostrada = "1";
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const obs = new MutationObserver(() => setTimeout(ponerReferenciaEnBuscarBien, 50));
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(ponerReferenciaEnBuscarBien, 400);
+  });
+</script>
 </body>
 </html>
 
