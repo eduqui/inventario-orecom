@@ -187,3 +187,14 @@ def registrar_auditoria(db: Session, usuario: str, modulo: str, accion: str, cod
         detalle=detalle
     ))
     db.commit()
+
+def asegurar_columnas_base_matriz():
+    try:
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE base_matriz ADD COLUMN IF NOT EXISTS usuario VARCHAR(200)"))
+            conn.execute(text("ALTER TABLE base_matriz ADD COLUMN IF NOT EXISTS ubicacion VARCHAR(250)"))
+    except Exception as e:
+        print("Aviso migracion base_matriz:", e)
+
+asegurar_columnas_base_matriz()
