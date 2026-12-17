@@ -3828,7 +3828,7 @@ table thead th {
         <table>
           <thead>
             <tr>
-              <th>C?DIGO</th>
+              <th>CÓDIGO</th>
               <th>BIEN</th>
               <th>SERIE</th>
               <th>?LTIMO MOV.</th>
@@ -4039,6 +4039,51 @@ table thead th {
       obs.observe(target, { childList: true, subtree: true });
       window._obsBusquedaMatriz = true;
     }
+  });
+</script>
+<script id="orecom-mostrar-usr-ubi-busqueda">
+  function actualizarUsrUbiEnBusqueda() {
+    const idx = window._matrizIndice || window.indiceMatriz || null;
+    const secBuscar = document.getElementById("buscar");
+    if (!secBuscar) return;
+
+    secBuscar.querySelectorAll("tbody tr").forEach(tr => {
+      if (tr.dataset.usrUbiListo === "1") return;
+      const cod = (tr.cells[0]?.innerText || "").trim().toUpperCase();
+      if (!cod) return;
+
+      let infoMat = null;
+      if (idx && typeof idx === "object") {
+        infoMat = idx[cod] || Object.values(idx).find(v => String(v?.codigo || "").toUpperCase() === cod) || null;
+      }
+
+      const usr = String(tr.dataset.usuario || infoMat?.usuario || "").trim();
+      const ubi = String(tr.dataset.ubicacion || infoMat?.ubicacion || "").trim();
+
+      if (usr || ubi) {
+        const celdaEstado = tr.cells[4];
+        if (celdaEstado && !celdaEstado.textContent.includes("Usuario:") && !celdaEstado.textContent.includes("Ubic.:")) {
+          const divExtra = document.createElement("div");
+          divExtra.style.cssText = "font-size:0.78rem;color:#334155;margin-top:3px;";
+          divExtra.textContent = [
+            usr ? "Usuario: " + usr : "",
+            ubi ? "Ubic.: " + ubi : ""
+          ].filter(Boolean).join(" | ");
+          celdaEstado.appendChild(divExtra);
+        }
+      }
+      tr.dataset.usrUbiListo = "1";
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const target = document.getElementById("buscar") || document.body;
+    if (target && typeof MutationObserver !== "undefined" && !window._obsUsrUbiBusq) {
+      const obs = new MutationObserver(() => setTimeout(actualizarUsrUbiEnBusqueda, 60));
+      obs.observe(target, { childList: true, subtree: true });
+      window._obsUsrUbiBusq = true;
+    }
+    setTimeout(actualizarUsrUbiEnBusqueda, 500);
   });
 </script>
 </body>
