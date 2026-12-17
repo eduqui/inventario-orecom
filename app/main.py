@@ -140,7 +140,7 @@ def busqueda_global_bienes(q: str = "", db: Session = Depends(get_db)):
             "nombre": m.nombre or "",
             "serie": m.serie or "",
             "marca": getattr(m, "unidad", "") or m.modelo or "",
-            "ubicacion": getattr(m, "grupo", "") or "BASE MATRIZ",
+            "ubicacion": (getattr(m, "ubicacion", "") or getattr(m, "grupo", "") or "").strip(),
             "estado": "NO EN INVENTARIO (BASE MATRIZ)",
             "ficha": ""
         })
